@@ -361,7 +361,9 @@ export function crearHistoria({ datos, decks, eventos, cat, almacen, mazosDelSim
         carga.opciones = opcionesCampamento(run);
         break;
       case "EVENTO":
-        carga.evento = elegirEvento(run, eventos, r, { acto });
+        // Una vez por nodo (GitHub #30): volver a entrar no cambia el encuentro.
+        nodo.evento ??= elegirEvento(run, eventos, r, { acto });
+        carga.evento = nodo.evento;
         break;
     }
     guardarYa();
@@ -473,9 +475,20 @@ export function crearHistoria({ datos, decks, eventos, cat, almacen, mazosDelSim
     if(!receta?.puede) return [];
     return cartasQuePaga(run, cat, receta, extra ?? {});
   }
+  /* La oferta se SORTEA UNA VEZ por nodo y receta, y se guarda en el nodo
+     (GitHub #30): ir al mapa o al mazo y volver ya no vuelve a tirar. */
   function ofertaDe(recetaId, extra){
     const receta = recetasDisponibles(run, cat, {}).find(r=>r.id===recetaId);
-    return receta ? ofertaMercader(run, cat, rng(), receta, extra ?? {}) : [];
+    if(!receta) return [];
+    const n = nodoActual();
+    if(!n) return ofertaMercader(run, cat, rng(), receta, extra ?? {});
+    const clave = recetaId + JSON.stringify(extra ?? {});
+    n.ofertas ??= {};
+    if(!n.ofertas[clave]){
+      n.ofertas[clave] = ofertaMercader(run, cat, rng(), receta, extra ?? {});
+      guardarYa();
+    }
+    return n.ofertas[clave];
   }
 
   function acamparCon(opcion, extra){

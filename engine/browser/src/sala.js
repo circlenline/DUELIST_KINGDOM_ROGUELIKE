@@ -49,6 +49,7 @@ export const decodificar = txt => JSON.parse(txt, (k, v) =>
 export function visiblePara(card, p, reveladas = null){
   if(!card) return false;
   if(reveladas?.has?.(card.uid)) return true;
+  if(card.publica && card.location === L.HAND) return true;   // Eye of Truth, Mind on Air (#37)
   if(card.location === L.DECK) return false;
   if(card.controller === p) return true;
   if(card.location === L.HAND || card.location === L.EXTRA) return false;
@@ -68,7 +69,7 @@ function sitioVisible(s, p){
 /* Lo que una carta enseña además de su sitio. El ATK real de un monstruo
    boca abajo, por ejemplo, NO: diría qué es. Los turnos en que entró o se
    colocó sí: eso se ve caer en la mesa. */
-const PUBLICOS_SIEMPRE = ["entroTurno", "puestaTurno", "volteoTurno", "atacoTurno"];
+const PUBLICOS_SIEMPRE = ["entroTurno", "puestaTurno", "volteoTurno", "atacoTurno", "publica"];
 const PUBLICOS_SI_SE_VE = ["atkReal", "defReal", "equipado", "equipadoA", "vinculadoA", "contadores", "cuenta"];
 
 /* ══ LA FOTO DEL ESTADO, PARA `p` ══ */

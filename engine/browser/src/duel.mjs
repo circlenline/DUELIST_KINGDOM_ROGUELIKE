@@ -319,6 +319,32 @@ export class GoatDuel {
       });
     }
     this.refrescarVinculos();
+    this.refrescarPublicas();
+  }
+
+  /* ══ MANO A LA VISTA (GitHub #37) ══
+     The Eye of Truth y Mind on Air no mandan CONFIRM_CARDS: dejan la mano
+     PÚBLICA mientras sigan en campo (EFFECT_PUBLIC). El motor lo dice en la
+     consulta (`IS_PUBLIC`); se guarda en `publica` y, siendo pública, el
+     código es información de los dos. */
+  refrescarPublicas(){
+    const F = this.X.OcgQueryFlags;
+    if(!F?.IS_PUBLIC || typeof this.lib.duelQueryLocation !== "function") return;
+    for(const p of [0,1]){
+      let filas;
+      try{
+        filas = this.lib.duelQueryLocation(this.handle,
+                  { flags:F.CODE | F.IS_PUBLIC, controller:p, location:LOC.HAND });
+      }catch(e){ return; }
+      if(!filas || typeof filas.then === "function") return;
+      const zona = this.zones[p][LOC.HAND];
+      filas.forEach((q,i)=>{
+        const c = zona[i];
+        if(!c) return;
+        c.publica = !!q?.isPublic;
+        if(c.publica && q.code) c.code = q.code;
+      });
+    }
   }
 
   /* ══════════════════════════════════════════════════════════════════

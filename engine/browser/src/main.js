@@ -575,7 +575,13 @@ function panel(title, options, note){
   for(const o of options){
     const b=document.createElement("button");
     b.className="btn "+(o.primary?"gold":""); b.textContent=T(o.label);
-    b.onclick=()=>{ hidePanel(); o.run(); };
+    b.onclick=()=>{ hidePanel(); if(o.uid) V.glow(o.uid,false); o.run(); };
+    /* Con `uid`, pasar por el botón ilumina SU carta en el tablero: dos
+       copias iguales o dos monstruos boca abajo ya se distinguen (GitHub #34). */
+    if(o.uid){
+      b.onmouseenter = b.onfocus = () => V.glow(o.uid,true);
+      b.onmouseleave = b.onblur  = () => V.glow(o.uid,false);
+    }
     box.appendChild(b);
   }
   /* OJO AL ORDEN: el botón de plegar va ANTES de la caja de opciones.
@@ -1297,8 +1303,15 @@ function ask(m){
            hacer trampa: con Nobleman of Crossout se leía el monstruo tapado. */
         const etiqueta = c => (c.position & 0x0a) && c.controller !== ME
           ? T("Carta boca abajo") : nm(c.code);
-        const opts=list.map((c,i)=>({label:`${chosen.includes(i)?"✓ ":""}${etiqueta(c)} (${T(LOCNAME[c.location]??"?")})`,
-          primary:chosen.includes(i),run:()=>choose(i)}));
+        /* Dos opciones con la misma etiqueta no se distinguen: a esas se les
+           añade de quién son y la casilla (GitHub #34). */
+        const base = list.map(c => `${etiqueta(c)} (${T(LOCNAME[c.location]??"?")})`);
+        const enCampo = c => c.location===4 || c.location===8;
+        const sitio = c => `${T(c.controller===ME?"tuya":"rival")} · ${T("casilla")} ${(c.sequence??0)+1}`;
+        const opts=list.map((c,i)=>({
+          label:`${chosen.includes(i)?"✓ ":""}${base[i]}`
+               + (enCampo(c) && base.filter(b=>b===base[i]).length>1 ? ` · ${sitio(c)}` : ""),
+          primary:chosen.includes(i), uid:uidOf(i), run:()=>choose(i)}));
         if(m.type!==MT.SELECT_UNSELECT_CARD && cuenta()>=min)
           opts.unshift({label:`Confirmar (${chosen.length})`,primary:true,run:()=>send({type:rt,indicies:[...chosen]})});
         if(m.can_cancel) opts.push({label:"Cancelar",run:()=>send({type:rt,

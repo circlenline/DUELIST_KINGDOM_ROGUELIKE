@@ -374,6 +374,8 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
      en su ATK: el TER no me deja atacar ni cambiar de posición, el
      Relinquished se lleva un monstruo mío cada turno. */
   const ABSORBEN = new Set(["Thousand-Eyes Restrict", "Relinquished"]);
+  const seSacrificaParaDestruir = c => { const t = names[c?.code]?.desc ?? "";
+    return /(^|\. )(You can )?Tribute this card(;|,| to )/i.test(t) && /destroy/i.test(t) && !/FLIP:/.test(t); };
   const llaveRival = c => {
     if(!exp("llaves") || !c || c.bocaAbajo) return 0;
     const nom = canon(c.nombre ?? "");
@@ -435,6 +437,18 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
   /* Las fichas de Scapegoat no se pueden tributar para una invocación por
      tributo (lo dice la carta). */
   const noSeTributa = c => esFicha(c) && /Sheep Token/i.test(c?.nombre ?? "");
+  /* ══ FUSILIER SIN TRIBUTO ES UN 1400 (GitHub #38) ══
+     «Invocó Fusilier Dragon en ataque delante de dos monstruos más grandes
+     y con pocos LP». Se puntuaba con sus 2800 de tabla, pero sin los dos
+     tributos entra con el ATK y la DEF a la mitad: 1400/1000. Se mide con
+     lo que de verdad va a tener en la mesa. */
+  const statsAlInvocar = (c, v) => {
+    if(c.atkReal != null || !/without Tributing, but its original ATK and DEF become halved/i.test(names[c.code]?.desc ?? "")) return c;
+    if(v.monstruos.filter(x => !noSeTributa(x)).length >= 2) return c;
+    c.atkReal = Math.floor((c.datos?.attack ?? 0) / 2); c.defReal = Math.floor((c.datos?.defense ?? 0) / 2);
+    c.sinTributo = true;   // entra sin tributar: las reglas de «tributar para…» no aplican
+    return c;
+  };
   // a quién merece la pena robarle o absorberle: ni fichas ni tapadas
   const objetivoDeRobo = v => v.monstruosRival
       .filter(c => !c.bocaAbajo && !esFicha(c))
@@ -835,12 +849,22 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
           si limpias primero y luego invocas, regalas Torrential. */
     const techoRival = Math.max(0, ...v.monstruosRival.filter(c=>!c.bocaAbajo).map(c=>atk(c)));
     (m.summons||[]).forEach((l,i)=>{
-      const c = cartaDeLista(l), inf = infoDe(c);
+      const c = statsAlInvocar(cartaDeLista(l), v), inf = infoDe(c);
       /* Blade Knight pega con 2000 si me queda una carta o ninguna en la
          mano: es lo que le pasa nada más invocarlo (14-11, examen). */
       if(exp("tempo") && canon(c.nombre ?? "") === "Blade Knight" && (v.mano?.length ?? 0) - 1 <= 1 && c.atkReal == null)
         c.atkReal = (c.datos?.attack ?? 1600) + 400;
       let p = 3 + atk(c)/1000, por = `invocar ${c.nombre}`;
+      /* ══ EXILED FORCE CONTRA UN CANDADO (GitHub #29) ══
+         «Colocó Exiled Force con mi Thousand-Eyes Restrict boca arriba». Su
+         efecto —sacrificarse para destruir— pide que esté boca arriba, y
+         contra un TER o un Relinquished es la jugada del turno. La
+         simulación podía cambiarla por colocarla (un 1000 de frente puntúa
+         mal en sus mundos): con un candado enfrente no se somete a votación. */
+      if(exp("exiledDeCara") && seSacrificaParaDestruir(c) && v.monstruosRival.some(r => llaveRival(r) >= 3)){
+        p += 1.5; seguro(IA.SELECT_SUMMON, i);
+        por += " (de cara para sacrificarla y llevarse su candado)";
+      }
       /* ══ TRIBE-INFECTING VIRUS NO ES UN CUERPO (14-11) ══
          E: «Snatch Steal y Tribe… han de guardarse para esos momentos».
          El examen: la IA lo invocaba donde los pros no en 364 posiciones,
@@ -1305,7 +1329,7 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
 
     /* 2. COLOCAR MONSTRUO boca abajo */
     (m.monster_sets||[]).forEach((l,i)=>{
-      const c = cartaDeLista(l), inf = infoDe(c);
+      const c = statsAlInvocar(cartaDeLista(l), v), inf = infoDe(c);
       let p = 1.6, por = `colocar ${c.nombre}`;
       /* Colocado, el Virus no hace nada: su efecto pide estar boca arriba. */
       if(exp("tivMomento") && canon(c.nombre ?? "") === "Tribe-Infecting Virus" && prisa < 1.2){
@@ -1351,6 +1375,7 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
          && /(^|\. )(You can )?Tribute this card(;|,| to )/i.test(names[c.code]?.desc ?? "")
          && !/FLIP:/.test(names[c.code]?.desc ?? "")){
         p -= 1.2; por += " (su efecto es boca arriba: sacrificarse para destruir)";
+        if(seSacrificaParaDestruir(c) && v.monstruosRival.some(r => llaveRival(r) >= 3)) firme(IA.SELECT_MONSTER_SET, i);
       }
       if(exp("material") && inf.soloMaterial) p -= 6;   // Thunder Dragon: ni de cara ni tapado
       /* ══ MAGICIAN OF FAITH, CUANDO HAY QUÉ RECUPERAR ══
@@ -1370,7 +1395,7 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
          de un Ryu Kokki de 2400. Tres cartas por parar un ataque. Un
          monstruo de nivel 5-6 colocado solo vale su defensa, y si lo que
          ya tiene el rival lo rompe, el tributo no compra nada. */
-      const nivelSet = Number(c.datos?.level ?? 0) & 0xff;
+      const nivelSet = c.sinTributo ? 4 : Number(c.datos?.level ?? 0) & 0xff;
       const esVolteo = inf.rol==="flip" || inf.colocarPreferente || ((c.datos?.type ?? 0) & 0x200000);
       const suTecho = Math.max(0, ...v.monstruosRival.filter(x=>!x.bocaAbajo && !esFicha(x)).map(x=>atk(x)));
       if(exp("tributoMuro") && nivelSet >= 5 && !esVolteo && def(c) < suTecho){
@@ -2185,6 +2210,17 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
                               || v.monstruosRival.some(r => !r.bocaAbajo && ganaCombate(a, r)));
             if(sacanAlgo){ p = Math.min(p, 0.7);
               por += " (el TER no deja atacar a los míos: primero la batalla, luego la Main Phase 2)"; }
+          }
+          /* ══ …NI ESTE TURNO NI LOS SIGUIENTES (GitHub #36) ══
+             «Activó Metamorphosis → TER yendo a la ofensiva y se cerró sus
+             propios ataques». El candado dura lo que dure el TER, no solo
+             esta batalla: si mis atacantes ya ganan a todo lo que tiene boca
+             arriba, el TER solo me quita el daño de los turnos que vienen. */
+          if(exp("terDespues") && p > 0.8 && !miTER){
+            const atacantes = v.monstruos.filter(x => !x.bocaAbajo && atk(x) > 0 && !esFicha(x));
+            const leFrena = suyosArriba.some(r => !atacantes.some(a => ganaCombate(a, r)));
+            if(atacantes.length && !leFrena){ p = Math.min(p, 0.7); firme(IA.SELECT_ACTIVATE, i);
+              por += " (voy por delante: el TER cerraría mis propios ataques)"; }
           }
           break;
         }
@@ -3011,7 +3047,12 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
          efecto haga falta YA. */
       /* Lo que se vuelve a tapar solo (PACMAN) no se queda expuesto: se
          voltea, hace lo suyo y en la Main Phase 2 se re-tapa. */
-      if(ctx && exp("exponerVolteo") && tapada && esFlip && p > 0.8 && !(exp("reTapa") && exp("reTapaExpone") && inf.reTapa && motorQueSeReTapa())){
+      /* GitHub #36: «tributó su Dekoichi colocado sin voltearlo antes». Si
+         este turno sale una invocación por tributo, lo tapado se va a
+         sacrificar igual: no queda «expuesto» y su volteo es gratis. */
+      const seTributa = plan.some(x => x.action === IA.SELECT_SUMMON && x.puntos > 0.8
+        && (Number(cartaDeLista(m.summons[x.index])?.datos?.level ?? 0) & 0xff) >= 5);
+      if(ctx && exp("exponerVolteo") && tapada && esFlip && p > 0.8 && !seTributa && !(exp("reTapa") && exp("reTapaExpone") && inf.reTapa && motorQueSeReTapa())){
         /* Si el volteo DESTRUYE, lo más fuerte que tiene ya no me pega:
            se cuenta con lo que queda (Night Assailant contra un Airknight). */
         const quedanSuyos = v.monstruosRival.filter(x=>!x.bocaAbajo && !x.defensa).sort((a,b)=>atk(b)-atk(a));
@@ -3135,6 +3176,24 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
           sube.puntos = top.puntos + 0.01; seguro(sube.action, sube.index);
           sube.por += esInfo(sube) ? " (robar antes de comprometerse)" : " (limpiar antes de invocar)";
         }
+      }
+      /* GitHub #36: «turno 1, colocó dos cartas y DESPUÉS activó Delinquent
+         Duo». Si lo que roba ya iba primero no se marcaba `seguro`, y la
+         simulación podía anteponerle una tapada por ruido de sus mundos. */
+      else if(top && vale(top) && esInfo(top) && orden.some(x => x !== top && vale(x) && compromete(x)))
+        seguro(top.action, top.index);
+    }
+    /* ══ CON LETAL EN LA MESA, A LA BATALLA (GitHub #35) ══
+       «Tras la Snatch Steal ya tenía letal y aun así invocó Tsukuyomi y
+       jugó más cartas». Si lo que ya está de frente lo mata y no tiene
+       nada colocado detrás que lo pare, cada carta más solo le enseña la
+       mano y le da ventanas de respuesta. Lo `seguro` (otro letal, una
+       regla) se respeta. */
+    if(exp("letal") && m.to_bp && v.turnoMio && v.fase === 0x4 && !v.backrowRival.some(x => x.bocaAbajo)
+       && letalEnBatalla(v)){
+      for(const x of plan){
+        if(x.puntos <= 0.8 || seguros.has(`${x.action}:${x.index}`)) continue;
+        x.puntos = 0.5; firme(x.action, x.index); x.por += " (ya tengo letal atacando: no enseño más)";
       }
     }
     plan.sort((a,b)=>b.puntos-a.puntos);
@@ -4159,6 +4218,13 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
          turno para responderlas. */
       if(nom==="Scapegoat"){
         if(v.turnoMio) return -1;
+        /* GitHub #28: con King Tiger Wanghu boca arriba (de cualquiera de
+           los dos) las fichas de 0 de ataque mueren al salir: ni paran el
+           golpe ni sirven de material. Es tirar la carta. */
+        if([...v.monstruos, ...v.monstruosRival].some(x => !x.bocaAbajo
+             && /destroy (all|those) monsters with (an ATK equal to )?\d+ or less/i.test(names[x.code]?.desc ?? "")
+             && /Normal Summoned or Special Summoned/i.test(names[x.code]?.desc ?? "")))
+          return -1;
         if(!enBatalla && !enEnd) return 0.5;        // aún es pronto
         /* ══ LAS FICHAS SALEN CONTRA EL GOLPE DIRECTO, NO AL ENTRAR EN BATALLA ══
            E, 02-10 (Warrior, p1, T2): «Scapegoat se guarda para evitar daño
@@ -4191,12 +4257,13 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
            cuando toca, y mientras tanto él no sabe qué es. */
         if(exp("cabrasEspera")){
           const enManoOMesa = n2 => [...v.mano, ...v.backrow, ...v.monstruos].some(x => canon(x.nombre ?? "") === n2);
-          const cuerpos = v.monstruos.filter(x => !esFicha(x)).length;
-          const pideTributos = v.mano.some(h => ((Number(h.datos?.type) || 0) & 0x1)
-            && (Number(h.datos?.level) || 0) >= 5 && !((Number(h.datos?.type) || 0) & 0x40)
-            && cuerpos < ((Number(h.datos?.level) || 0) >= 7 ? 2 : 1));
+          /* GitHub #36: «activó Scapegoat con un monstruo colocado y nada que
+             lo amenazara». Contaba como trabajo para las fichas «tributos que
+             no tengo» para un nivel 5+ de la mano, pero las fichas de
+             Scapegoat NO se pueden tributar para una invocación por tributo
+             (ver `noSeTributa`): ese uso no existía. */
           const uso = enManoOMesa("Metamorphosis") || enManoOMesa("Creature Swap")
-                   || enManoOMesa("Cannon Soldier") || pideTributos;
+                   || enManoOMesa("Cannon Soldier");
           if(uso) return 3;
           return 0.5;
         }
@@ -4984,7 +5051,11 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
         if(otro){ traza(`atadura: ${otro.c.nombre || "una tapada"} (el otro ya está atado)`);
                   return { type:R.SELECT_CARD, indicies:[otro.i] }; }
       }
-      const caraArriba = rivales.filter(x=>!x.tapada);
+      /* GitHub #33: BLS decidió desterrar «una tapada» y aquí se iba a una
+         ficha de Scapegoat porque era lo único boca arriba. Una ficha no
+         gana a nada real: si hay otra cosa, decide la regla general. */
+      const caraArriba = rivales.filter(x=>!x.tapada
+        && !(esFicha(x.c) && rivales.some(y => !esFicha(y.c))));
       if(caraArriba.length){
         /* Y aquí también manda el Chaos (guía §5.1, P11): entre dos
            monstruos suyos parecidos, el que NO le completa el atributo
@@ -5260,6 +5331,20 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
     };
     const orden = lista.map((l,i)=>({i, p:puntuar(l)})).sort((a,b)=>a.p-b.p);
     if(n===0) orden.sort(()=>aleatorio()-0.5);
+    /* ══ EMPATE, AL AZAR (GitHub #34) ══
+       «La MST de la IA siempre va a mi tapada de más a la izquierda». Dos
+       tapadas suyas valen lo mismo y `sort` es estable: ganaba la primera
+       de la lista, que es la zona más a la izquierda. Entre lo que empata
+       arriba del todo se sortea. Solo la primera vez: en un reintento el
+       orden sin barajar evita repetir la misma elección. */
+    else if(intento === 0){
+      let k = 1;
+      while(k < orden.length && Math.abs(orden[k].p - orden[0].p) < 1e-6) k++;
+      for(let j = k - 1; j > 0; j--){
+        const r = (aleatorio() * (j + 1)) | 0;
+        [orden[j], orden[r]] = [orden[r], orden[j]];
+      }
+    }
     const min = Math.max(1, m.min??1), max = Math.min(m.max??min, lista.length);
     /* Si es un COSTE (sacrificar, descartar) se coge el mínimo. Si es un
        BENEFICIO (buscar en el deck, recuperar del cementerio) se coge el
