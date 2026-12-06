@@ -642,5 +642,81 @@ console.log("\n── decidir los efectos opcionales ──");
     monta(8000, 1500)?.action === IA.SELECT_ACTIVATE, JSON.stringify(monta(8000,1500)));
 }
 
+/* ══════════════════════════════════════════════════════════════════
+   REPORTES DE GITHUB (#28, #29, #33, #34, #35, #36, #38)
+   ══════════════════════════════════════════════════════════════════ */
+console.log("\n── reportes de GitHub ──");
+const idleDe = ({ summ=[], sets=[], act=[], ssets=[], pos=[] }={}) => ({ type:T.SELECT_IDLECMD, player:0,
+  summons:summ.map(ref), special_summons:[], monster_sets:sets.map(ref), spell_sets:ssets.map(ref),
+  pos_changes:pos.map(ref), activates:act.map(ref), to_bp:true, to_ep:true });
+/* #34: la MST no va siempre a la tapada de más a la izquierda. */
+{
+  const veces = [0,0,0];
+  for(let k=0; k<60; k++){
+    const d = mesa({ suyos:{ mt:[{carta:"Mirror Force"},{carta:"Sakuretsu Armor"},{carta:"Scapegoat"}] } });
+    d.cadena = [{ code:cod("Mystical Space Typhoon"), controller:0 }];
+    const r = cerebro(d)({ type:T.SELECT_CARD, player:0, min:1, max:1,
+                           selects:d.zones[1][L.SZONE].slice(0,3).map(ref) }, 0);
+    veces[r?.indicies?.[0] ?? 0]++;
+  }
+  comprueba("#34 entre tapadas iguales, la MST no elige siempre la primera", veces.every(n => n > 0), veces.join(","));
+}
+/* #29: Exiled Force de cara contra un Thousand-Eyes Restrict. */
+{
+  const d = mesa({ mios:{ mano:["Exiled Force"], campo:["Sangan"] },
+                   suyos:{ campo:[{carta:"Thousand-Eyes Restrict", atkReal:2400, defReal:2000}] } });
+  const ex = d.zones[0][L.HAND][0];
+  const r = cerebro(d)(idleDe({ summ:[ex], sets:[ex] }), 0);
+  comprueba("#29 invoca (no coloca) Exiled Force contra un TER", r?.action === IA.SELECT_SUMMON, JSON.stringify(r));
+}
+/* #38: Fusilier sin tributo es un 1400: con dos más grandes enfrente, no de cara. */
+{
+  const d = mesa({ mios:{ mano:["Fusilier Dragon, the Dual-Mode Beast"] },
+                   suyos:{ campo:["Vampire Lord","Airknight Parshath"] }, lp:[1500,8000] });
+  const f = d.zones[0][L.HAND][0];
+  const r = cerebro(d)(idleDe({ summ:[f], sets:[f] }), 0);
+  comprueba("#38 no invoca Fusilier sin tributo de frente a un 2000", r?.action !== IA.SELECT_SUMMON, JSON.stringify(r));
+}
+/* #28: Scapegoat contra King Tiger Wanghu: las fichas mueren al salir. */
+{
+  const d = mesa({ mios:{ mt:[{carta:"Scapegoat"}] }, suyos:{ campo:["King Tiger Wanghu"] },
+                   turnPlayer:1, fase:0x8, lp:[1500,8000] });
+  d.atacante = d.zones[1][L.MZONE][0];
+  const r = cerebro(d)({ type:T.SELECT_CHAIN, player:0, forced:false, selects:[ref(d.zones[0][L.SZONE][0])] }, 0);
+  comprueba("#28 no encadena Scapegoat con King Tiger Wanghu enfrente", r?.index == null, JSON.stringify(r));
+}
+/* #36: el Dekoichi colocado se voltea antes de tributarlo. */
+{
+  const d = mesa({ mios:{ mano:["Airknight Parshath"], campo:[{carta:"Dekoichi the Battlechanted Locomotive", pos:P.SET}] },
+                   suyos:{ campo:["Vampire Lord"] }, turno:6 });
+  const r = cerebro(d)(idleDe({ summ:[d.zones[0][L.HAND][0]], pos:[d.zones[0][L.MZONE][0]] }), 0);
+  comprueba("#36 voltea Dekoichi antes de tributarlo", r?.action === IA.SELECT_POS_CHANGE, JSON.stringify(r));
+}
+/* #36: Metamorphosis → TER no se juega yendo por delante (cerraría mis ataques). */
+{
+  const d = mesa({ mios:{ campo:["Black Luster Soldier - Envoy of the Beginning",{carta:"Sheep Token"}],
+                          extra:["Thousand-Eyes Restrict"], mano:["Metamorphosis"] },
+                   suyos:{ campo:["Airknight Parshath"] }, fase:0x100 });
+  const r = cerebro(d)({ ...idleDe({ act:[d.zones[0][L.HAND][0]] }), to_bp:false }, 0);
+  comprueba("#36 no hace TER si sus atacantes ya ganan a todo", r?.action !== IA.SELECT_ACTIVATE, JSON.stringify(r));
+}
+/* #33: el destierro de BLS no va a una ficha teniendo otra cosa. */
+{
+  const d = mesa({ mios:{ campo:["Black Luster Soldier - Envoy of the Beginning"] },
+                   suyos:{ campo:[{carta:"Sheep Token"},{carta:"Sheep Token"},{carta:"Mystical Elf", pos:P.SET}] } });
+  const bls = d.zones[0][L.MZONE][0], s = d.zones[1][L.MZONE];
+  d.cadena = [{ code:bls.code, controller:0, uid:bls.uid }];
+  const r = cerebro(d)({ type:T.SELECT_CARD, player:0, min:1, max:1, selects:[ref(s[0]),ref(s[1]),ref(s[2])] }, 0);
+  comprueba("#33 BLS destierra la tapada, no una ficha", r?.indicies?.[0] === 2, JSON.stringify(r));
+}
+/* #35: con letal en la mesa y nada detrás, a la batalla sin enseñar más. */
+{
+  const d = mesa({ mios:{ campo:["Black Luster Soldier - Envoy of the Beginning"], mano:["Tsukuyomi","Mystical Space Typhoon"] },
+                   suyos:{ campo:["Mystical Elf"], mano:["Sangan"] }, lp:[8000,3000] });
+  const h = d.zones[0][L.HAND];
+  const r = cerebro(d)(idleDe({ summ:[h[0]], ssets:[h[1]] }), 0);
+  comprueba("#35 con letal atacando va a la batalla", r?.action === IA.TO_BP, JSON.stringify(r));
+}
+
 console.log(`\n${ok}/${ok+mal} comprobaciones pasan`);
 process.exit(mal ? 1 : 0);

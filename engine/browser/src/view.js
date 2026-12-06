@@ -43,7 +43,9 @@ function manoOrdenada(arr){
    taparse solas cuando termina la cadena. */
 let revelados = new Set();
 export function revelar(uids){
-  revelados = new Set(uids ?? []);
+  /* Se SUMAN hasta el fin de cadena: Exchange enseña las dos manos una
+     detrás de otra y la segunda borraba la primera (GitHub #37). */
+  for(const u of uids ?? []) revelados.add(u);
   layoutAll();
 }
 export function ocultarReveladas(){
@@ -413,6 +415,7 @@ function classOf(code){
    revela (`revelados`) sí se ve mientras dure. */
 function ocultaParaMi(card){
   if(revelados.has(card.uid)) return false;
+  if(card.publica && card.location===L.HAND) return false;   // Eye of Truth, Mind on Air (#37)
   if(card.location===L.DECK) return true;
   if(card.controller===ME) return false;
   if(card.location===L.HAND || card.location===L.EXTRA) return true;
@@ -1028,7 +1031,7 @@ export function layoutAll(instant){
          El core marca como "boca abajo" todo lo que está en una mano, así
          que una carta devuelta desde el cementerio (Magician of Faith)
          llegaba con posición 10 y se pintaba del revés en tu propia mano. */
-      const hidden = loc===L.HAND ? !mine
+      const hidden = loc===L.HAND ? !mine && !card.publica
                    : (loc===L.DECK || loc===L.EXTRA) ? true
                    : isFD(card.position);
       /* Las cartas de un montón no capturan el ratón: así el hover y el clic
@@ -1818,8 +1821,11 @@ export async function telegraphAttack(uid, targetUid){
   const arrow=document.createElement("div"); arrow.className="atkArrow";
   const ar=a.getBoundingClientRect();
   const t=targetUid?els.get(targetUid):null;
+  /* Ataque directo: hacia el lado del que lo recibe. Antes apuntaba
+     siempre arriba, también cuando atacaba el rival (GitHub #34). */
+  const atacoYo = DUEL?.cards?.get(uid)?.controller !== 1-ME;
   const tr=t?t.getBoundingClientRect()
-            :{left:(window.innerWidth||1400)/2-40, top:(window.innerHeight||800)*0.22, width:80, height:0};
+            :{left:(window.innerWidth||1400)/2-40, top:(window.innerHeight||800)*(atacoYo?0.22:0.78), width:80, height:0};
   const x1=ar.left+ar.width/2, y1=ar.top+ar.height/2;
   const x2=tr.left+tr.width/2, y2=tr.top+(tr.height||0)/2;
   const len=Math.hypot(x2-x1,y2-y1), ang=Math.atan2(y2-y1,x2-x1)*180/Math.PI;

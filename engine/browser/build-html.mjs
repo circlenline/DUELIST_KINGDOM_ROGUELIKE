@@ -204,7 +204,7 @@ const html = R("./src/template.html")
   .replace("/*__DRAFT_UI__*/",        () => SIN_DRAFT ? "" : R("./src/draft/pantalla.txt"))
   .replace("/*__DRAFT_CSS__*/",       () => SIN_DRAFT ? "" : R("./src/draft/draft.css"))
   .replace(/\s*<button class="mbig sec" id="irDraft">[^<]*<\/button>/, m => SIN_DRAFT ? "" : m)
-  .replace(/<!-- ══ MODO DRAFT[^\n]*\n<div id="draft" hidden><div id="dCaja"><\/div><\/div>\n/, m => SIN_DRAFT ? "" : m);
+  .replace(/<!-- ══ MODO DRAFT[^\n]*\n<div id="draft" hidden><div id="dCaja"><\/div><\/div>\r?\n/, m => SIN_DRAFT ? "" : m);
 
 const SALIDA = PUBLICO ? "./out/goat-publico.html" : "./out/goat.html";
 writeFileSync(SALIDA, html);

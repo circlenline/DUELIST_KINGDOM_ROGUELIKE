@@ -824,7 +824,7 @@ const EN = {
   "Deck":"Deck", "Extra":"Extra", "Campo":"Field", "Monstruo":"Monster",
   "M/T":"S/T", "Cementerio":"Graveyard", "Desterradas":"Banished",
   "Mano":"Hand",
-  "Oponente":"Opponent", "Tú":"You", "tú":"you", "rival":"opponent",
+  "Oponente":"Opponent", "Tú":"You", "tú":"you", "rival":"opponent", "tuya":"yours",
   "Siguiente fase":"Next phase", "Terminar turno":"End turn",
   "Battle Phase":"Battle Phase", "Main Phase 2":"Main Phase 2",
   "Sorteo…":"Coin toss…", "Empiezas tú":"You go first", "Empieza el rival":"Opponent goes first",

@@ -15,6 +15,53 @@ against your friends. Free, no install, no account. **Build 1.3.**
 
 ---
 
+## Community patch on top of Build 1.3 — fixes for the open GitHub issues, by deadorca666
+
+**Cards and rules**
+- **Ojama Trio now gives your opponent its three tokens** (#37). The token cards were missing
+  from the card data, so the effect failed silently. Nine other cards had the same problem and
+  are fixed too: Stray Lambs, Multiplication of Ants, Cobra Jar, Statue of the Wicked, Des Dendle,
+  Lekunga, Physical Double, Jam Breeding Machine and Insect Queen.
+- **The Eye of Truth and Mind on Air show your opponent's hand** for as long as they stay on the
+  field (#37).
+- **Exchange shows both hands.** The second reveal used to hide the first one (#37).
+- **Tribe-Infecting Virus** (#31) works as it should. Its effect can only be activated in your Main
+  Phase and can't be chained. It has no once-per-turn limit, so using it several times in a turn
+  is legal.
+
+**Duelist Kingdom**
+- **No more free re-rolls at the merchant or at encounters** (#30). The offer and the encounter
+  are now drawn once per node and saved, so going back to the map or your deck no longer changes
+  them.
+
+**Interface**
+- **A direct attack from the AI now points at your side of the field** (#34).
+- **Choosing between identical cards or face-down monsters is clearer** (#34). Buttons with the
+  same name show whose card it is and its zone number, and hovering a button highlights its card
+  on the field.
+
+**AI**
+- **No more fixed targets:** Mystical Space Typhoon and other removal no longer always hit your
+  leftmost set card. Equal targets are picked at random (#34).
+- **Scapegoat** is not activated into King Tiger Wanghu, or when nothing threatens the AI (#28,
+  #32, #36).
+- **Exiled Force** is summoned to destroy Thousand-Eyes Restrict or Relinquished instead of being
+  set (#29).
+- **Fusilier Dragon, the Dual-Mode Beast** is counted at half ATK/DEF when summoned without
+  tributes, so the AI no longer attacks into bigger monsters with it (#38). This applies to the
+  hardest difficulty only.
+- **Set Dekoichi** is flipped for its draw before being tributed (#36).
+- **Metamorphosis into Thousand-Eyes Restrict** is not played when the AI is already winning
+  in battle, because TER would stop its own attacks (#36).
+- **Lethal on board:** after Snatch Steal or anything else that gives it game, the AI goes
+  straight to battle instead of playing more cards (#35).
+- **Black Luster Soldier** banishes a real card instead of a Scapegoat token (#33).
+- **Partly fixed:** playing Delinquent Duo before setting cards (#36) couldn't be reproduced, so
+  only the likely cause was patched. Tsukuyomi's target choice (#35) was not changed.
+
+**New checks:** `engine/browser/check-ojama.mjs` (tokens and public hands) and 8 new AI checks in
+`check-ia-propias.mjs`.
+
 ## Build 1.3 — a smarter AI and more decks
 
 - **The AI studied 122 tournament replays.** It was put in every position of real Dueling Book
@@ -314,6 +361,7 @@ See [docs/ANALITICA.md](docs/ANALITICA.md).
 - Rules engine (**ocgcore**) and card scripts: [Project Ignis](https://github.com/ProjectIgnis)
   (EDOPro), AGPL-3.0. Card database: BabelCDB.
 - Peer-to-peer rooms: [PeerJS](https://peerjs.com), MIT.
+- Community patch for the open GitHub issues (#28–#38): **deadorca666**.
 - Card artwork is loaded from [YGOPRODeck](https://ygoprodeck.com) and is not
   redistributed here.
 

@@ -152,6 +152,12 @@ const VERSION = (fs.readFileSync(path.join(ENGINE, "browser/build-html.mjs"), "u
 const leeme = `DUELIST KINGDOM · GOAT FORMAT SIMULATOR · Build ${VERSION}
 =====================================================
 
+Community patch by deadorca666: fixes for GitHub issues #28-#38
+(Ojama Trio and 9 other token cards, The Eye of Truth / Mind on Air /
+Exchange hand reveals, no re-rolls at the merchant or encounters,
+direct-attack arrow, card selection, and several AI misplays).
+Details: README.md in the repository.
+
 Open goat-simulador.html by double-clicking it. That's the whole
 installation. Keep deckbuilder.html in the same folder: the game's
 Deck Builder button opens it.
@@ -165,6 +171,9 @@ Bugs and AI misplays: the Report button in the game, or
 https://github.com/circlenline/DUELIST_KINGDOM_ROGUELIKE/issues
 
 ---
+
+Parche de la comunidad por deadorca666: arregla los issues #28-#38 de
+GitHub. Detalles en README.md del repositorio.
 
 Abre goat-simulador.html con doble clic. Deja deckbuilder.html en la
 misma carpeta. Para jugar con un amigo hace falta internet. Tus mazos se
