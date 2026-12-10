@@ -3532,6 +3532,36 @@ pos("feedback 10-12", "BLS que ya podía salir en la Main 1: en la Main 2, sin n
   return { d, previo: cb => { cb(preguntaIdle({ especial:[h[0]] }), 0); d.phase = 0x100; },
            q: preguntaIdle({ especial:[h[0]], bp:false }), bien: r => r?.action !== IA.SELECT_SPECIAL_SUMMON };
 });
+/* E, 10-12 por la tarde, primera partida de la Build 1.4: «ha invocado
+   [un monstruo de tributo] sacrificando a BLS, misplay increíble». */
+for(const grande of ["Airknight Parshath","Dark Magician","Zaborg the Thunder Monarch"]){
+  pos("feedback 10-12", `no se tributa Black Luster Soldier por ${grande} (Main 2)`,
+      "E, 10-12: «sacrificando a BLS, misplay increíble»", () => {
+    const d = mesa({ mios:{ campo:["Black Luster Soldier - Envoy of the Beginning"], mano:[grande] },
+                     suyos:{ campo:["Breaker the Magical Warrior"], mano:["Pot of Greed","Pot of Greed"], mt:["Mirror Force"] }, turno:8, fase:0x100 });
+    const h = d.zones[0][L.HAND];
+    return { d, q: preguntaIdle({ invoca:[h[0]], coloca:[h[0]], bp:false }), bien: r => r?.action !== IA.SELECT_SUMMON && r?.action !== IA.SELECT_MONSTER_SET };
+  });
+}
+pos("feedback 10-12", "…pero un Sangan sí se tributa por Airknight Parshath",
+    "contraejemplo", () => {
+  const d = mesa({ mios:{ campo:["Sangan"], mano:["Airknight Parshath"] }, suyos:{ campo:["Breaker the Magical Warrior"], mano:["Pot of Greed"] }, turno:8 });
+  const h = d.zones[0][L.HAND];
+  return { d, q: preguntaIdle({ invoca:[h[0]], coloca:[h[0]] }), bien: r => r?.action === IA.SELECT_SUMMON };
+});
+pos("feedback 10-12", "turno 1: Breaker no se coloca (boca abajo pierde el contador)",
+    "E, 10-12: «en turno 1 saca Breaker en defensa en lugar de en ataque como un 1900»", () => {
+  const d = mesa({ mios:{ mano:["Breaker the Magical Warrior","Mirror Force"] }, suyos:{ mano:["Pot of Greed","Pot of Greed","Pot of Greed","Pot of Greed","Pot of Greed"] }, turno:1 });
+  const h = d.zones[0][L.HAND];
+  return { d, q: preguntaIdle({ invoca:[h[0]], coloca:[h[0]], colocaMT:[h[1]], bp:false }),
+           bien: (r, c) => (c.ultimoPlan?.() ?? []).find(p => p.action === IA.SELECT_MONSTER_SET)?.puntos < 0.15 && r?.action !== IA.SELECT_MONSTER_SET };
+});
+pos("feedback 10-12", "Graceful Charity: no se descarta lo limitado si hay otra cosa (Rat y Sangan, no MST)",
+    "E, 10-12: «a veces descarta cartas útiles o limitadas»", () => {
+  const mano = ["Mirror Force","Ring of Destruction","Giant Rat","Sangan","Mystical Space Typhoon"];
+  const d = resolviendo(mesa({ mios:{ mano }, suyos:{ campo:["Airknight Parshath"], mano:["Pot of Greed"] }, turno:6 }), "Graceful Charity");
+  return { d, q: preguntaObjetivo(d.zones[0][L.HAND], 2, 2), bien: r => !(r?.indicies ?? []).some(i => [0,1,4].includes(i)) };
+});
 /* ══════════════ ejecutar ══════════════ */
 const familias = new Map();
 const fallos = [];

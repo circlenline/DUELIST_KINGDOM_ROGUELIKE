@@ -233,6 +233,18 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
      Moon condenada): {carta, uid, por}. Se gasta en la siguiente elección
      de objetivo de esa carta mía. */
   let objetivoForzado = null;
+  /* La lista de Goat (abril de 2005, la de GOAT.lflist.conf) no cambia. Sin
+     Sinister Serpent (su descarte es gratis) ni Sangan ni las piezas de
+     Exodia, que en un descarte no pierden nada que no pierda cualquiera. */
+  const LIMITADAS = new Set(["Black Luster Soldier - Envoy of the Beginning","Breaker the Magical Warrior","Call of the Haunted",
+    "Card Destruction","Ceasefire","Cyber Jar","D.D. Warrior Lady","Dark Magician of Chaos","Deck Devastation Virus","Delinquent Duo",
+    "Exiled Force","Graceful Charity","Heavy Storm","Injection Fairy Lily","Jinzo","Lightning Vortex","Mage Power","Magic Cylinder",
+    "Mirror Force","Morphing Jar","Mystical Space Typhoon","Pot of Greed","Premature Burial","Protector of the Sanctuary","Reckless Greed",
+    "Reflect Bounder","Ring of Destruction","Sacred Phoenix of Nephthys","Snatch Steal","Swords of Revealing Light","Torrential Tribute",
+    "Tribe-Infecting Virus","Twin-Headed Behemoth","United We Stand"]);
+  const SEMILIMITADAS = new Set(["Abyss Soldier","Creature Swap","Dark Scorpion - Chick the Yellow","Emergency Provisions",
+    "Good Goblin Housekeeping","Gravity Bind","Last Turn","Level Limit - Area B","Manticore of Darkness","Marauding Captain",
+    "Night Assailant","Nobleman of Crossout","Reinforcement of the Army","Upstart Goblin","Vampire Lord"]);
   /* Lo que se podía invocar en la Main Phase 1 de este turno (ver `main2Fuerte`). */
   let main1 = null;
   /* ══ RING OF DESTRUCTION A LO QUE SEA, SI QUEMA LETAL (10-12) ══
@@ -1243,8 +1255,22 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
            exactamente lo que pasó con el Dark Magician del log. */
         const costeEnCartas = 0.8 * candidatos.length;
         if(costeTributo + costeEnCartas > gano){
-          p -= 1.0 + (costeTributo + costeEnCartas - gano) * 1.6;
+          const deficit = costeTributo + costeEnCartas - gano;
+          p -= 1.0 + deficit * 1.6;
           por += ` (tributar ${candidatos.map(x=>x.nombre).join(" y ")} no compensa por ${c.nombre})`;
+          /* ══ UN TRIBUTO CLARAMENTE PEOR ES UN VETO, NO UN MATIZ (10-12) ══
+             E, primera partida de la 1.4: «ha invocado [un monstruo de
+             tributo] sacrificando a BLS, misplay increíble». La resta de
+             arriba partía de 3 + ATK/1000 y un 2500 seguía por encima del
+             umbral aun cambiando un Black Luster Soldier por él; y la regla
+             de «primero ataca el tributo» que lo tapaba en la Main 1 se
+             levantó ese mismo día para los monstruos que pegan más. Cuando
+             lo que entrego vale claramente más que lo que sale, no se juega,
+             ni lo resucita la simulación. */
+          if(exp("tributoVeto") && deficit > 1.0){
+            p = Math.min(p, 0.1); firme(IA.SELECT_SUMMON, i);
+            por += ` (${candidatos.map(x=>x.nombre).join(" y ")} vale${candidatos.length > 1 ? "n" : ""} más que ${c.nombre}: no se tributa)`;
+          }
         }
         /* Y lo del Goblin: si alguno de los que voy a tributar puede
            atacar con provecho AHORA, primero se ataca. La invocación
@@ -1513,7 +1539,12 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
       /* Breaker colocado no recibe su contador (solo al invocarlo de
          Normal): «así pierde el efecto». Si no sale de frente, se guarda. */
       if(exp("breakerRompe") && inf.rompeBackrow){
-        p = Math.min(p, 0.4); por += " (colocado pierde el contador: de frente o en la mano)";
+        /* 0,4 estaba por encima del 0,15 que la simulación respeta: los
+           mundos imaginados preferían un cuerpo más en la mesa y E lo vio
+           salir en el turno 1 «en defensa en lugar de en ataque como un
+           1900» (10-12). Es un veto: firme. */
+        p = Math.min(p, exp("breakerNoSet") ? 0.1 : 0.4); por += " (colocado pierde el contador: de frente o en la mano)";
+        if(exp("breakerNoSet")) firme(IA.SELECT_MONSTER_SET, i);
       }
       if(exp("library") && canon(c.nombre ?? "") === "Royal Magical Library"){
         p = 0.05; firme(IA.SELECT_MONSTER_SET, i); por = "colocar Royal Magical Library (boca abajo no carga contadores)";
@@ -4182,6 +4213,9 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
       const loQueRompe = v.backrow.filter(b => !["Book of Moon","Ring of Destruction"].includes(canon(b.nombre ?? "")));
       return (loQueRompe.length > 0 || (miMejor >= 1600 && miMejor < 1900)) ? x : null;
     }
+    /* Con el contador ya resuelto, la invocación ya tuvo su ventana: lo que
+       llega después no es «ha pasado la prioridad sin usarlo». */
+    if(exp("prioridadSinCadena") && ui.conCadena) return null;
     const cond = IGNICION_PELIGROSA[canon(x.nombre ?? "")];
     return cond && cond(v, x) ? x : null;
   };
@@ -4251,7 +4285,7 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
     /* ── MI PRIORIDAD: el efecto del monstruo que acabo de invocar ── */
     if(exp("prioridad") && duel.turnPlayer === yo && !arriba){
       const ui = duel.ultimaInvocada;
-      const recien = ui && ui.turno === duel.turnCount ? ui.uid : null;
+      const recien = ui && ui.turno === duel.turnCount && !(exp("prioridadSinCadena") && ui.conCadena) ? ui.uid : null;
       for(const o of opciones){
         const l = m.selects[o.i];
         if(recien == null || Number(l.location) !== 4 || l.controller !== yo || o.c?.uid !== recien) continue;
@@ -5382,6 +5416,16 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
       let val = valorCarta(c);
       const inf = infoDe(c);
       if(esTributo || esDescarte || (meLoImponen && deZonaOculta)){
+        /* ══ LO LIMITADO ESTÁ LIMITADO POR ALGO (10-12) ══
+           E: «a veces descarta cartas útiles o limitadas». La tabla de valor
+           pone a Exiled Force o a MST a la altura de un monstruo cualquiera,
+           y para descartar daba igual tirar la única copia de una carta que
+           Konami limitó por ser demasiado buena. En un descarte, lo limitado
+           pesa más; lo semilimitado, algo más. */
+        if(exp("descarteLimitadas") && esDescarte){
+          const nom = canon(c.nombre ?? "");
+          if(LIMITADAS.has(nom)) val += 0.6; else if(SEMILIMITADAS.has(nom)) val += 0.3;
+        }
         // sacrificar/descartar lo que menos duela; Sinister vuelve sola
         if(canon(c.nombre)==="Sinister Serpent") val = 0.1;
         if(inf.rol==="chatarra") val -= 0.4;

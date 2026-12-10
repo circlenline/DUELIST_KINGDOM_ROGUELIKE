@@ -106,6 +106,56 @@ comprobar("en el turno del rival no hay prioridad mía",
   !esVentanaDePrioridad(q([{ location:4, controller:0, uid:42 }]), { ...base, turnPlayer:1 }));
 comprobar("lo invocado otro turno no cuenta",
   !esVentanaDePrioridad(q([{ location:4, controller:0, uid:42 }]), { ...base, ultimaInvocada:{ uid:42, turno:4 } }));
+comprobar("tras una cadena (el contador de Breaker), la ventana siguiente ya no es prioridad",
+  !esVentanaDePrioridad(q([{ location:4, controller:0, uid:42 }]), { ...base, ultimaInvocada:{ ...base.ultimaInvocada, conCadena:true } }));
+/* ══ BREAKER, CON EL ADAPTADOR DE VERDAD (10-12) ══
+   E: «la prio de Breaker es solo el counter; el efecto de destruir no se
+   puede activar con prio sino después del summon y el counter». El motor,
+   resuelto el contador, vuelve a ofrecer el efecto al jugador del turno en
+   una ventana de cadena. Con GoatDuel (el adaptador del juego) se comprueba
+   que esa ventana NO se toma por la de prioridad, y que la de un BLS sí. */
+{
+  const { GoatDuel } = await import("./src/duel.mjs");
+  const Xc = await import("./out/ocgcore.bundle.js");
+  const { scriptReader } = await import("./out/scripts.bundle.js");
+  const raw = JSON.parse(readFileSync("./out/cards.subset.json","utf-8"));
+  const dbc = new Map(); for(const k in raw){ const c=raw[k]; dbc.set(c.code,{...c, race:BigInt(c.race)}); }
+  const nombreC = c => JSON.parse(readFileSync("./out/names.subset.json","utf-8"))[c]?.name ?? "";
+  const ventanas = async (codigo, relleno) => {
+    const lib = await Xc.default({ sync:true });
+    const duel = new GoatDuel({ lib, X:Xc, cardDb:dbc, scriptReader, onEvent:()=>{} });
+    const mano = Array.from({ length:40 }, (_, k) => k % 2 ? codigo : 44095762);   // y Mirror Force, para que haya algo que romper
+    await duel.create({ deck0:mano, deck1:Array(40).fill(relleno), extra0:[], extra1:[], seed:[7n,7n,13n,29n] });
+    const vistas = []; let invocado = false, puesto = false;
+    for(let paso = 0; paso < 400 && !duel.finished; paso++){
+      const qq = await duel.run(); if(!qq) break;
+      if(qq.type === Xc.OcgMessageType.SELECT_IDLECMD && qq.player === duel.turnPlayer){
+        if(!puesto && qq.player === 0 && (qq.spell_sets ?? []).length){ puesto = true; duel.respond({ type:Xc.OcgResponseType.SELECT_IDLECMD, action:Xc.SelectIdleCMDAction.SELECT_SPELL_SET, index:0 }); continue; }
+        const i = (qq.summons ?? []).findIndex(a => a.code === codigo);
+        if(!invocado && i >= 0 && qq.player === 0){ invocado = true; duel.respond({ type:Xc.OcgResponseType.SELECT_IDLECMD, action:Xc.SelectIdleCMDAction.SELECT_SUMMON, index:i }); continue; }
+        if(invocado) break;
+        duel.respond({ type:Xc.OcgResponseType.SELECT_IDLECMD, action: qq.to_ep ? Xc.SelectIdleCMDAction.TO_EP : Xc.SelectIdleCMDAction.TO_BP, index:null }); continue;
+      }
+      if(qq.type === Xc.OcgMessageType.SELECT_CHAIN){
+        if(invocado && qq.player === 0 && (qq.selects ?? []).some(sel => sel.code === codigo))
+          vistas.push(esVentanaDePrioridad(qq, { tipoCadena:Xc.OcgMessageType.SELECT_CHAIN, yo:0, turnPlayer:duel.turnPlayer,
+            turnCount:duel.turnCount, ultimaInvocada:duel.ultimaInvocada, cadenaActiva:(duel.cadena?.length ?? 0) > 0,
+            uidEn: sel => duel.at(sel.controller, sel.location, sel.sequence)?.uid }));
+        duel.respond({ type:Xc.OcgResponseType.SELECT_CHAIN, index:null }); continue;
+      }
+      const r = makeTrivial(qq) ?? generico(qq, 0); if(!r) break; duel.respond(r);
+    }
+    return vistas;
+  };
+  const { makeTrivialResolver } = await import("./src/trivial.js");
+  const { makeAutoPlayer } = await import("./src/autopilot.mjs");
+  const makeTrivial = makeTrivialResolver(Xc), generico = makeAutoPlayer(Xc);
+  const relleno = 46986414;   // Dark Magician: normal, nivel 7, no se invoca sin tributo
+  const breaker = 71413901;
+  const vB = await ventanas(breaker, relleno);
+  comprobar("Breaker: el motor le vuelve a ofrecer el efecto tras el contador (la ventana existe)", vB.length > 0, JSON.stringify(vB));
+  comprobar("…y esa ventana NO es la de prioridad", vB.length > 0 && vB.every(x => !x));
+}
 const html = readFileSync("./out/goat.html", "utf-8");
 comprobar("el HTML construido no se salta esa ventana en modo «auto»",
   /!ventanaPrioridad\s*\n?\s*&& chainMode==="auto"/.test(html) && /ventanaDePrioridad\(q\)/.test(html));

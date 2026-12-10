@@ -584,6 +584,15 @@ export class GoatDuel {
            encadene a sí misma: negaba su propio Trap Dustshoot con Solemn
            Judgment y pagaba media vida por nada. */
         this.cadena.push({ code:m.code, controller:m.controller, uid:card?.uid ?? null });
+        /* ══ LA PRIORIDAD ES SOLO ANTES DE CUALQUIER CADENA (10-12) ══
+           E: «la prio de Breaker es solo el counter; el efecto de destruir
+           no se puede activar con prio sino después del summon y el
+           counter». Tras invocarlo, lo primero es su disparador; cuando esa
+           cadena se resuelve, el motor vuelve a ofrecer el efecto al jugador
+           del turno, pero eso ya no es la ventana de prioridad de la
+           invocación: el rival ya tuvo la suya. Se apunta que hubo cadena
+           para que ni la interfaz ni la IA la traten como prioridad. */
+        if(this.ultimaInvocada && this.ultimaInvocada.turno === this.turnCount) this.ultimaInvocada.conCadena = true;
         this.emit("chain",{ uid:card?.uid, code:m.code, link:m.chain_size,
                             controller:m.controller }); break;
       }

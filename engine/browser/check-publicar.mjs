@@ -44,7 +44,7 @@ else ok("el juego arranca en inglés por defecto");
     : mal("la contraseña de depuración solo va como huella");
   /goatDebug"\) === "1"|getItem\("goatDebug"\)/.test(html) ? ok("la depuración depende de goatDebug (apagada por defecto)")
                                                           : mal("la depuración depende de goatDebug");
-  /Build 1\.3/.test(html) ? ok("el menú dice Build 1.3") : mal("el menú dice Build 1.3");
+  /Build 1\.4\.1/.test(html) ? ok("el menú dice Build 1.4.1") : mal("el menú dice Build 1.4.1");
   /mesa.real|SpeechRecognition/i.test(html) ? mal("la mesa real no va en la versión pública") : ok("la mesa real no va en la versión pública");
   /* 19-11, E: «quita el modo draft» de la pública. */
   (/id="irDraft"|Retro Pack 2|abrirDraft/.test(html)) ? mal("el modo draft no va en la versión pública") : ok("el modo draft no va en la versión pública");
@@ -79,7 +79,7 @@ else ok(`las ${imgs.length} capturas del README existen`);
 
 /* 6 · y habla del modo historia, que es la mitad del juego */
 for(const t of ["Duelist Kingdom","Star Chip","Mastery","pack","Swiss","side deck","Play with a friend",
-                 "Disclaimer","Save backup","Build 1.3","Report"])
+                 "Disclaimer","Save backup","Build 1.4.1","Report"])
   rd.includes(t) ? ok(`el README explica «${t}»`) : mal(`el README no menciona «${t}»`);
 
 /* ══════════════════════════════════════════════════════════════════

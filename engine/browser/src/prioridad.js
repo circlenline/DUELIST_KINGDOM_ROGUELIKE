@@ -10,6 +10,9 @@ export function esVentanaDePrioridad(q, { tipoCadena, yo, turnPlayer, turnCount,
   if(!q || q.type !== tipoCadena || q.forced || cadenaActiva) return false;
   const ui = ultimaInvocada;
   if(!ui || ui.turno !== turnCount || turnPlayer !== yo) return false;
+  /* Si tras la invocación ya hubo una cadena (el contador de Breaker), la
+     ventana que llega después no es la de prioridad (E, 10-12). */
+  if(ui.conCadena) return false;
   return (q.selects || []).some(s => s.location === 4 && s.controller === yo && uidEn(s) === ui.uid);
 }
 

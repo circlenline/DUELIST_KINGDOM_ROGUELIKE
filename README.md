@@ -9,11 +9,22 @@
 A Yu-Gi-Oh! **GOAT Format** (April 2005) simulator that runs in a web browser, on PC
 and on phones. It plays against you with a bot built to play like a GOAT player, and
 it has a Duelist Kingdom roguelike, a Swiss tournament with top cut, and rooms to play
-against your friends. Free, no install, no account. **Build 1.4.**
+against your friends. Free, no install, no account. **Build 1.4.1.**
 
 [![Watch the trailer](docs/img/trailer-readme.jpg)](https://circlenline.github.io/DUELIST_KINGDOM_ROGUELIKE/#trailer)
 
 ---
+
+## Build 1.4.1 — hotfix
+
+- The AI no longer tributes Black Luster Soldier (or anything clearly better) to summon a
+  weaker monster.
+- **Priority is only for the summon itself.** After Breaker's Spell Counter resolves, the window
+  where the game offers its destroy effect is no longer treated as priority, by the AI or by
+  your "Priority" panel. Your one answer to a Breaker is still its counter trigger.
+- The AI never sets Breaker face-down (it loses its counter): it plays it face-up or keeps it.
+- When it discards (Graceful Charity, Card Destruction…) it keeps its Limited and Semi-Limited
+  cards over the rest.
 
 ## Build 1.4 — fixes from Reddit and finishing what it starts
 
