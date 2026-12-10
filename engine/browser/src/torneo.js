@@ -98,6 +98,18 @@ export function sideValido(registro, prop){
   if(n < MAIN_MIN) return { ok:false, motivo:`el Main tiene ${n}: hacen falta ${MAIN_MIN}` };
   if(n > MAIN_MAX) return { ok:false, motivo:`el Main tiene ${n}: el tope son ${MAIN_MAX}` };
   if(s > SIDE_MAX) return { ok:false, motivo:`el Side tiene ${s}: el tope son ${SIDE_MAX}` };
+  /* ══ EL SIDE SE QUEDA CON LAS QUE TENÍA (10-12) ══
+     Reddit: «al sidear, el juego no obliga a dejar el mazo y el side con
+     el número de cartas que tenían». Es la regla de torneo: se cambia
+     carta por carta, y el Side termina con las mismas que se registraron
+     (con el Extra igual, el Main también). Antes se podía pasar de 40 a 45
+     metiendo cinco del side sin sacar nada. */
+  const sReg = registro.side?.length ?? 0;
+  if(s !== sReg) return { ok:false, motivo:`el Side tiene ${s}: tiene que quedarse en ${sReg}` };
+  const extraAhora = (prop.extra ?? registro.extra ?? []).length, extraReg = (registro.extra ?? []).length;
+  const nReg = registro.main?.length ?? 0;
+  if(extraAhora === extraReg && n !== nReg)
+    return { ok:false, motivo:`el Main tiene ${n}: tiene que quedarse en ${nReg}` };
   const antes = [...(registro.main ?? []), ...(registro.extra ?? []), ...(registro.side ?? [])];
   const ahora = [...(prop.main ?? []), ...(prop.extra ?? registro.extra ?? []), ...(prop.side ?? [])];
   if(!mismasCartas(antes, ahora))

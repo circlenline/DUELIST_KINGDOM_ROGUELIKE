@@ -688,7 +688,18 @@ export function crearPensador({ X, crearLib, GoatDuel, crearCerebro, db, names, 
        plantaba con la mano llena y perdía sin jugar. */
     const noEsJugada = x => x?.cand?.index == null && x?.cand?.action === IA.TO_EP;
     const heurJuega = heur && (heur.cand?.index != null || heur.cand?.action === IA.TO_BP);
-    const margenReal = (heurJuega && noEsJugada(mejor)) ? margen * 6 : margen;
+    /* ══ UN MONSTRUO QUE PEGA NO SE DEJA PARA LA MAIN 2 (10-12) ══
+       E: «invoca BLS, Chaos Sorcerer o Vampire Lord en la Main 2 en vez
+       de la Main 1». Si la heurística quiere INVOCAR algo que puede atacar
+       ya y la simulación prefiere «a batalla», la invocación acaba en la
+       Main 2, sin atacar. Los mundos imaginados lo ven parecido —su piloto
+       invoca igual después—, y por ruido (un Torrential imaginado) ganaba
+       la batalla. Como con «terminar»: hace falta una diferencia grande. */
+    const invocaQuePega = heur && heur.cand?.index != null
+      && ["summons","special_summons"].includes(heur.cand?.campo)
+      && (db.get(heur.cand.code)?.attack ?? 0) > 0;
+    const aplazaInvocacion = invocaQuePega && mejor?.cand?.index == null && mejor?.cand?.action === IA.TO_BP;
+    const margenReal = (heurJuega && (noEsJugada(mejor) || aplazaInvocacion)) ? margen * 6 : margen;
     let escoge = (heur && mejor !== heur && mejor.media - heur.media < margenReal) ? heur : mejor;
     /* ══ UN MUNDO RARO NO DECIDE POR LOS DEMÁS ══
        E, 25-09 (Reasoning Gate OTK, p2, T3): robó el Kycoo de E con Snatch

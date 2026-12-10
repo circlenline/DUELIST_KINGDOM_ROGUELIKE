@@ -5,7 +5,7 @@
    ══════════════════════════════════════════════════════════════════ */
 const IMG = "https://images.ygoprodeck.com/images/cards/";
 const T_MON=0x1, T_SPELL=0x2, T_TRAP=0x4, T_FUSION=0x40;
-const ATTR={1:"FUEGO",2:"AGUA",4:"TIERRA",8:"VIENTO",16:"LUZ",32:"OSCURIDAD",64:"DIVINO"};
+const ATTR={1:"TIERRA",2:"AGUA",4:"FUEGO",8:"VIENTO",16:"LUZ",32:"OSCURIDAD",64:"DIVINO"};
 const RACE={1:"Guerrero",2:"Mago",4:"Hada",8:"Demonio",16:"Zombi",32:"Máquina",
   64:"Aqua",128:"Piro",256:"Roca",512:"Bestia Alada",1024:"Planta",2048:"Insecto",
   4096:"Trueno",8192:"Dragón",16384:"Bestia",32768:"Bestia Guerrero",65536:"Dinosaurio",
@@ -80,7 +80,23 @@ function copias(code){
   const cuenta = a => a.filter(c=>base(c)===b).length;
   return cuenta(D.main)+cuenta(D.extra)+cuenta(D.side);
 }
-const limite = code => (LIMITES[base(code)] ?? 3);
+/* ══ EL LÍMITE ESTÁ EN EL CÓDIGO DEL POOL, NO EN EL DE SU ALIAS (10-12) ══
+   Reddit: «Sangan y Ring of Destruction no salen como limitadas, Night
+   Assailant tampoco como semi, y Reinforcement of the Army sale ilimitada».
+   La lista oficial apunta el límite al passcode del POOL —Sangan (GOAT),
+   504700178— y `base()` lo cambiaba por su alias, el Sangan moderno, que no
+   está en la lista: caía en el 3 por defecto. Se junta por `base` lo que
+   diga la lista de cualquiera de sus códigos, quedándose con el más bajo. */
+const LIMITE_POR_BASE = (()=>{
+  const m = new Map();
+  for(const k in LIMITES){
+    const l = LIMITES[k]; if(typeof l !== "number") continue;
+    const b = base(+k);
+    m.set(b, Math.min(m.get(b) ?? 3, l));
+  }
+  return m;
+})();
+const limite = code => (LIMITE_POR_BASE.get(base(code)) ?? 3);
 
 function puedeAñadir(code, zona){
   const d=dat(code); if(!d) return "carta desconocida";
@@ -106,7 +122,7 @@ function quitar(zona, i){ D[zona].splice(i,1); pintarDeck(); }
 /* ── buscador ── */
 function filtrar(){
   const q = filtro.texto.trim().toLowerCase();
-  const res=[];
+  const res=[], vistos=new Set();
   for(const k in CARDS){
     const code=+k, d=CARDS[k];
     if(filtro.soloPool && hayPool && !poolSet.has(code)) continue;
@@ -121,6 +137,13 @@ function filtrar(){
       const n=(TEXTS[k]?.[0]??"").toLowerCase();
       if(!n.includes(q) && !(TEXTS[k]?.[1]??"").toLowerCase().includes(q)) continue;
     }
+    /* La misma carta con dos códigos y la MISMA ilustración (Ring of
+       Destruction (Pre-Errata), 511000824 y 511000825) salía dos veces y no
+       era un arte alternativo. Las que sí lo son (Dark Magician, Jinzo,
+       Polymerization) siguen saliendo las dos. */
+    const clave = nom(code) + "|" + arte(code);
+    if(vistos.has(clave)) continue;
+    vistos.add(clave);
     res.push(code);
     if(res.length>=400) break;
   }

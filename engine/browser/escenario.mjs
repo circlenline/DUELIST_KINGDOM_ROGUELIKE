@@ -58,8 +58,8 @@ export async function montar(lado0={}, lado1={}, opciones={}){
   const handle = await lib.createDuel({
     flags: opciones.flags ?? X.OcgDuelMode.MODE_GOAT,
     seed: (opciones.seed ?? [11n,7n,13n,29n]),
-    team1:{ startingLP:8000, startingDrawCount:opciones.roboInicial ?? 5, drawCountPerTurn:1 },
-    team2:{ startingLP:8000, startingDrawCount:opciones.roboInicial ?? 5, drawCountPerTurn:1 },
+    team1:{ startingLP:opciones.lp?.[0] ?? 8000, startingDrawCount:opciones.roboInicial ?? 5, drawCountPerTurn:1 },
+    team2:{ startingLP:opciones.lp?.[1] ?? 8000, startingDrawCount:opciones.roboInicial ?? 5, drawCountPerTurn:1 },
     cardReader: code => DB.get(code) ?? null,
     scriptReader,
     errorHandler: (t,txt)=>{ if(opciones.verErrores) console.log("[core]", String(txt)); },
@@ -104,7 +104,7 @@ export class Escenario {
     this.lib=lib; this.handle=handle; this.op=opciones;
     this.mensajes=[]; this.turno=0; this.fase=0; this.turnPlayer=0;
     this.finished=false; this.ganador=null; this.motivo=null;
-    this.lp={0:8000,1:8000};
+    this.lp={0:opciones.lp?.[0] ?? 8000, 1:opciones.lp?.[1] ?? 8000};
   }
   /* Corre hasta que el guion diga "para", o hasta el límite de pasos.
      `guion(m, ctx)` devuelve una respuesta, o null para dejar que

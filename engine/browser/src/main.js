@@ -505,7 +505,7 @@ async function drain(){
           ganaste: e.player===ME, motivo: MOTIVOS[e.reason] ?? "",
           lpMio: duel.lp[ME], lpRival: duel.lp[1-ME], turnos: duel.turnCount,
           avatarMio: CONFIG?.avatarMio, avatarRival: CONFIG?.avatarRival,
-          nombreRival: CONFIG?.nombreRival });
+          nombreRival: CONFIG?.nombreRival, ...otraVez() });
         return true;
       case "coreError": console.warn("[core]", e.text); break;
     }
@@ -560,7 +560,7 @@ function terminarPorTiempo(){
     ganaste, motivo, lpMio:mio, lpRival:suyo, turnos:duel?.turnCount,
     avatarMio:CONFIG?.avatarMio, avatarRival:CONFIG?.avatarRival, nombreRival:CONFIG?.nombreRival,
     ...(alTerminar ? { textoNuevo:"Continuar",
-                       onNuevo: () => alTerminar(ganaste, { ...datosDelFinal(motivo), porTiempo:true, empate }) } : {}) }), 900);
+                       onNuevo: () => alTerminar(ganaste, { ...datosDelFinal(motivo), porTiempo:true, empate }) } : otraVez()) }), 900);
 }
 
 /* ── panel inferior (solo para lo que no se puede arrastrar) ── */
@@ -634,8 +634,16 @@ const RAZAS={"1":"Guerrero","2":"Mago","4":"Hada","8":"Demonio","16":"Zombi","32
   "64":"Aqua","128":"Piro","256":"Roca","512":"Bestia Alada","1024":"Planta","2048":"Insecto",
   "4096":"Trueno","8192":"Dragón","16384":"Bestia","32768":"Bestia Guerrero",
   "65536":"Dinosaurio","131072":"Pez","262144":"Serpiente Marina","524288":"Reptil"};
-const ATRIBUTOS={"1":"FUEGO","2":"AGUA","4":"TIERRA","8":"VIENTO","16":"LUZ",
+const ATRIBUTOS={"1":"TIERRA","2":"AGUA","4":"FUEGO","8":"VIENTO","16":"LUZ",
   "32":"OSCURIDAD","64":"DIVINO"};
+/* ══ «NUEVO DUELO» NO PUEDE ECHARTE AL MENÚ (10-12) ══
+   Reddit: «al pulsar Play Again en Duelo libre te saca a la pantalla de
+   inicio». Sin `onNuevo`, la pantalla final recargaba la página. El duelo
+   libre (y los retos) pasan ahora `otraVez`, que vuelve a lanzar el mismo
+   duelo con las mismas opciones. */
+function otraVez(){
+  return typeof CONFIG?.otraVez === "function" ? { onNuevo: CONFIG.otraVez } : {};
+}
 /* Buscador para declarar el nombre de una carta. */
 function declararCarta(codigos, alElegir){
   const p=document.getElementById("prompt");
@@ -1447,7 +1455,7 @@ function rendirse(){
     avatarMio:CONFIG?.avatarMio, avatarRival:CONFIG?.avatarRival,
     nombreRival:CONFIG?.nombreRival,
     ...(alTerminar ? { textoNuevo:"Continuar",
-                       onNuevo: () => alTerminar(false, datosDelFinal("Te has rendido")) } : {}) }), 900);
+                       onNuevo: () => alTerminar(false, datosDelFinal("Te has rendido")) } : otraVez()) }), 900);
 }
 
 /* ── bucle ── */
@@ -1777,7 +1785,7 @@ export function terminarPorSala({ ganaste, motivo, cuenta = false }){
   setTimeout(() => V.pantallaFinal({
     ganaste, motivo, lpMio:duel?.lp?.[ME], lpRival:duel?.lp?.[1-ME], turnos:duel?.turnCount,
     avatarMio:CONFIG?.avatarMio, avatarRival:CONFIG?.avatarRival, nombreRival:CONFIG?.nombreRival,
-    ...(alTerminar ? { textoNuevo:"Continuar", onNuevo: () => alTerminar(ganaste, { ...datosDelFinal(motivo), interrumpido: !ganaste && !cuenta }) } : {}) }), 900);
+    ...(alTerminar ? { textoNuevo:"Continuar", onNuevo: () => alTerminar(ganaste, { ...datosDelFinal(motivo), interrumpido: !ganaste && !cuenta }) } : otraVez()) }), 900);
   return true;
 }
 export function enSala(){ return !!REMOTO; }

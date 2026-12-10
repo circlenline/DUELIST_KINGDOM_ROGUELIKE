@@ -1112,6 +1112,8 @@ const REGLAS = [
   [/^el Main tiene (\d+): hacen falta (\d+)$/, m=>`the Main deck has ${m[1]}: it needs ${m[2]}`],
   [/^el Main tiene (\d+): el tope son (\d+)$/, m=>`the Main deck has ${m[1]}: the cap is ${m[2]}`],
   [/^el Side tiene (\d+): el tope son (\d+)$/, m=>`the Side deck has ${m[1]}: the cap is ${m[2]}`],
+  [/^el Side tiene (\d+): tiene que quedarse en (\d+)$/, m=>`the Side deck has ${m[1]}: it has to stay at ${m[2]}`],
+  [/^el Main tiene (\d+): tiene que quedarse en (\d+)$/, m=>`the Main deck has ${m[1]}: it has to stay at ${m[2]}`],
   [/^no son las cartas que registraste al empezar la ronda$/, ()=>`those aren't the cards you registered at the start of the round`],
   [/^(\d+)\/(\d+) dificultades$/,         m=>`${m[1]}\/${m[2]} difficulties`],
   [/^(.+) cartas · validado contra la lista oficial$/,

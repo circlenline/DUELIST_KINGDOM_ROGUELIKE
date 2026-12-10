@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
    (`out/goat-publico.html`): sin los mazos propios de E sembrados
    (`mazos-propios.json`), que se quedan solo en su ordenador. La de
    trabajo (`out/goat.html`) sigue llevándolos. */
-const VERSION = "1.3";
+const VERSION = "1.4";
 const PUBLICO = process.env.GOAT_PUBLICO === "1";
 /* El modo draft (Retro Pack 2) es solo de E (19-11: «quita el modo draft»
    de la versión pública). En la pública no va ni la pantalla, ni el botón,

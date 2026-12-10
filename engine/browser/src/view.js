@@ -11,8 +11,8 @@ const sleep = ms => new Promise(r=>setTimeout(r, ms * (globalThis.GOAT_VELOCIDAD
 const L = { DECK:1, HAND:2, MZONE:4, SZONE:8, GRAVE:16, REMOVED:32, EXTRA:64, FZONE:256 };
 const ZKEY = { [L.DECK]:"deck", [L.HAND]:"hand", [L.MZONE]:"m", [L.SZONE]:"st",
                [L.GRAVE]:"gy", [L.REMOVED]:"banish", [L.EXTRA]:"extra", [L.FZONE]:"field" };
-const ATTRCOL = { 1:["#6b2f1d","#2a0f08","FUEGO"], 2:["#1f4f68","#0a1e28","AGUA"],
-  4:["#46522c","#181d0e","TIERRA"], 8:["#26513f","#0d1f18","VIENTO"],
+const ATTRCOL = { 4:["#6b2f1d","#2a0f08","FUEGO"], 2:["#1f4f68","#0a1e28","AGUA"],
+  1:["#46522c","#181d0e","TIERRA"], 8:["#26513f","#0d1f18","VIENTO"],
   16:["#7a6a3a","#2a240f","LUZ"], 32:["#412croak","#170b22","OSCURIDAD"],
   64:["#4a3a5a","#1a1020","DIVINO"] };
 ATTRCOL[32] = ["#412a5e","#170b22","OSCURIDAD"];

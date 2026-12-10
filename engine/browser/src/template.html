@@ -3764,6 +3764,7 @@ function lanzarDuelo(opciones={}){
        View, config: { ...cfg, nivel: opciones.nivel ?? cfg.nivel,
                        nombreMazo:mio.nombre, nombreRival:rival.nombre,
                        reto: opciones.reto ?? null,
+                       otraVez: () => lanzarDuelo(opciones),
                        /* Si juegas el Duelista libre, la cara del duelo es la
                           que elegiste al empezar la run, no la de Opciones. */
                        avatarMio:{ src:avatarSrc(REINO?.run?.avatar ?? cfg.avatar),
@@ -4413,8 +4414,8 @@ function pintarFinalSuizo(caja, s){
    fuese un torneo real». Las reglas son las de un torneo: el mazo que
    registras al empezar la ronda es el que hay —main + extra + side— y
    entre partidas solo se MUEVEN cartas entre el main y el side. No se
-   pueden meter cartas nuevas, el main no baja de 40 y el side no pasa de
-   15. Eso lo comprueba `Torneo.sideValido`; aquí solo se pinta.
+   pueden meter cartas nuevas y el side se queda con las cartas que tenía
+   (carta por carta: el main tampoco cambia de tamaño). Eso lo comprueba `Torneo.sideValido`; aquí solo se pinta.
    ══════════════════════════════════════════════════════════════════ */
 var SIDE_EDITOR = null;     // {main:[], side:[]} mientras está abierto
 

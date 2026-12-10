@@ -409,7 +409,18 @@ console.log("\n── lo que reportaron en Reddit ──");
     return r?.action === BA.SELECT_BATTLE;
   };
   comprueba("ataca a un Breaker de 1600 (le gana limpio)", ataca("Breaker the Magical Warrior"));
-  comprueba("no ataca a Spirit Reaper (no muere en combate)", !ataca("Spirit Reaper"));
+  /* 10-12: en ATAQUE sí se le ataca (Reddit): no muere, pero su dueño se
+     come la diferencia. Lo que no tiene sentido es pegarle en defensa con
+     algo que no perfora. */
+  const atacaCon = (mio0, contra) => {
+    const d = mesa({ mios:{ campo:[mio0] }, suyos:{ campo:[contra] } });
+    const mio = d.zones[0][L.MZONE][0];
+    const r = cerebro(d)({ type:T.SELECT_BATTLECMD, player:0,
+      attacks:[ref(mio)], activates:[], to_m2:true, to_ep:true }, 0);
+    return r?.action === BA.SELECT_BATTLE;
+  };
+  comprueba("no ataca a Spirit Reaper en defensa (no muere en combate)", !atacaCon("Luster Dragon", { carta:"Spirit Reaper", pos:4 }));
+  comprueba("pero en ataque sí: su dueño se come la diferencia", ataca("Spirit Reaper"));
   comprueba("no se lanza contra D.D. Warrior Lady (destierra a los dos)",
     !ataca("D.D. Warrior Lady"));
 }

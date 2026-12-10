@@ -229,6 +229,32 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
   let giroPendiente = null;
   let objetivoLetal = null;
   let objetivoPrestamo = null;   // a quién le quita Mind Control el monstruo que estorba
+  /* El objetivo que se decidió al activar (Ring para quemar letal, Book of
+     Moon condenada): {carta, uid, por}. Se gasta en la siguiente elección
+     de objetivo de esa carta mía. */
+  let objetivoForzado = null;
+  /* Lo que se podía invocar en la Main Phase 1 de este turno (ver `main2Fuerte`). */
+  let main1 = null;
+  /* ══ RING OF DESTRUCTION A LO QUE SEA, SI QUEMA LETAL (10-12) ══
+     Reddit: «la CPU no sabe apuntar Ring of Destruction a su propio
+     monstruo para ganar por daño». El Ring de antes de la errata quema a
+     los DOS lo que tenga de ATK el objetivo, sea de quien sea: si su vida
+     no llega a ese ATK y la mía sí lo pasa, gano. Se prefiere un monstruo
+     suyo (encima se lo quito); si no, el mío que menos valga. */
+  const ringLetal = v => {
+    const ops = [...v.monstruos, ...v.monstruosRival]
+      .filter(x => x && !x.bocaAbajo && atk(x) > 0 && atk(x) >= v.lp.rival && atk(x) < v.lp.mio);
+    ops.sort((a, b) => (a.mia ? 1 : 0) - (b.mia ? 1 : 0) || valorCarta(a) - valorCarta(b));
+    return ops[0] ?? null;
+  };
+  /* ══ SKILL DRAIN APAGA LOS EFECTOS DE LOS MONSTRUOS EN LA MESA (10-12) ══
+     Reddit: «la CPU usa el destierro de BLS aunque haya un Skill Drain
+     activado». El motor deja activar el efecto (lo niega al resolver), y
+     BLS o Chaos Sorcerer se quedan además sin atacar ese turno. Con un
+     Skill Drain boca arriba, de cualquiera de los dos, el efecto de un
+     monstruo que ya está en el campo no se activa. */
+  const skillDrainActivo = v => [...(v.backrow ?? []), ...(v.backrowRival ?? [])]
+    .some(b => !b.bocaAbajo && canon(b.nombre ?? "") === "Skill Drain");
   /* Giant Rat, Pyramid Turtle, Mystic Tomato: sacan otro monstruo solo si
      mueren EN COMBATE (Sangan, en cambio, al salir del campo como sea). */
   const flotaEnCombate = c => !!c && !c.bocaAbajo && rolDe(c) === "floater"
@@ -503,6 +529,23 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
       const nom = canon(x.nombre ?? "");
       if(x.mioRobado){ out.push({ uid:x.uid, valor:-3, por:"es mío robado: se quedaría con él" }); continue; }
       let valor = 0, por = [];
+      /* ══ TUMBAR UNA LLAVE SIN REMATARLA ES DARLE OTRO TURNO (10-12) ══
+         E: «a veces pone el TER rival boca abajo pero no lo limpia, así
+         que al turno siguiente está en una situación incluso peor cuando
+         el TER vuelve a invocarse por volteo». Boca abajo, el TER suelta
+         lo que tenía absorbido y queda con 0 de defensa: es el momento de
+         matarlo. Si no lo mato antes de su turno, lo voltea gratis y, como
+         ya no tiene equipo, absorbe OTRO monstruo mío. Tumbarlo en mi Main
+         Phase 2, o en la 1 sin nadie que le pegue y sin Nobleman, empeora
+         la mesa. En su turno sí vale: mi turno llega antes que su volteo. */
+      const llaveTumbable = nom === "Thousand-Eyes Restrict" || (exp("llaves") && nom === "Relinquished");
+      const sinRemate = exp("terLimpiar") && llaveTumbable && v.turnoMio
+        && !(conBatalla && atacantes.some(a => atk(a) > 0))
+        && !v.mano.some(h => canon(h.nombre ?? "")==="Nobleman of Crossout");
+      if(sinRemate){
+        out.push({ uid:x.uid, valor:-1, por:`${nom === "Relinquished" ? "Relinquished" : "TER"} tumbado sin nadie que lo remate: lo voltea y vuelve a absorber` });
+        continue;
+      }
       if(nom === "Thousand-Eyes Restrict"){ valor += 4 + atk(x)/1000; por.push("TER boca abajo pierde su efecto"); }
       /* Relinquished boca abajo pierde el equipo (lo que me quitó va al
          cementerio) y no vuelve a absorber hasta que lo voltee. */
@@ -760,7 +803,37 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
 
   /* ══════════ MAIN PHASE ══════════ */
   function mainPhase(m, intento){
+    objetivoForzado = null;
     const v = vistaDe(duel, yo, db, names);
+    const uidDeLista = l => duel.at?.(l.controller, l.location, l.sequence)?.uid ?? null;
+    if(v.turnoMio && v.fase === 0x4){
+      if(main1?.turno !== v.turno) main1 = { turno: v.turno, bp:false, invocables: new Set() };
+      if(m.to_bp) main1.bp = true;
+      for(const l of [...(m.summons ?? []), ...(m.special_summons ?? [])]){ const u = uidDeLista(l); if(u != null) main1.invocables.add(u); }
+    }
+    /* ══ LO QUE PEGA SALE EN LA MAIN 1, NO EN LA 2 (10-12) ══
+       E: «a veces invoca BLS, Chaos Sorcerer, Vampire Lord u otros
+       monstruos poderosos en la Main 2 en vez de la Main 1; hay situaciones
+       donde no tiene por qué estar mal, pero normalmente sin usar el efecto
+       o sin atacar. Entiendo que lo hacen para evitar respuestas como
+       Torrential Tribute, pero es subóptimo». Si ese monstruo ya se podía
+       invocar en la Main 1, había batalla y ahora no va a usar su efecto,
+       sacarlo en la Main 2 es enseñarlo un turno antes sin pegar: se guarda
+       para la Main 1 del turno que viene. Salvo que me haga falta de muro
+       (campo vacío delante de algo que me pega). */
+    const soloParaMain2 = (l, c, inf) => {
+      if(!exp("main2Fuerte") || !v.turnoMio || v.fase !== 0x100 || main1?.turno !== v.turno || !main1.bp) return false;
+      const u = uidDeLista(l);
+      if(u == null || !main1.invocables.has(u)) return false;
+      const pega = atk(c) >= 1800 || /inflicts? (Battle )?Damage to your opponent/i.test(textoDe(c))
+                   || !!inf.noAtacaTrasEfecto || !!inf.dobleAtaque || !!inf.rompeBackrow;
+      if(!pega) return false;
+      const efectoAhora = ["removal","bomba"].includes(inf.rol)
+        && v.monstruosRival.some(x => !esFicha(x) && (inf.soloCaraArriba ? !x.bocaAbajo : true));
+      if(efectoAhora) return false;
+      const meHaceFaltaMuro = !v.monstruos.some(x => x) && v.monstruosRival.some(r => !r.bocaAbajo && !r.defensa && atk(r) > 0);
+      return !meHaceFaltaMuro;
+    };
     const prisa = apuro(v);
 
     // ─ Novato: hace lo primero que puede, sin criterio ─
@@ -1181,7 +1254,22 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
             && !x.yaAtaco && (
               v.monstruosRival.length === 0 ||
               v.monstruosRival.some(r=>!r.bocaAbajo && atk(x) > poder(r))));
-          if(conAtaqueUtil.length){
+          /* ══ …SALVO QUE EL GRANDE PEGUE MÁS O HAGA ALGO AL ENTRAR (10-12) ══
+             E: «a veces invoca BLS, Chaos Sorcerer, Vampire Lord u otros
+             monstruos poderosos en la Main 2 en vez de la Main 1, sin usar
+             el efecto ni atacar». Esta regla mandaba a la Main 2 cualquier
+             tributo si el tributo podía pegar antes: un Vampire Lord por
+             un 1600 que ataca, un Monarca, un Jinzo. Atacar primero solo
+             compensa si lo que pega el tributo se acerca a lo que pegaría
+             el grande (el Goblin de 2300 de E); si el grande pega más,
+             hace algo al entrar (Monarca, Jinzo apaga las trampas antes
+             del ataque) o tiene un efecto al hacer daño, va en la Main 1. */
+          const golpeTributos = conAtaqueUtil.reduce((t, x) => t + atk(x), 0);
+          const grandeAntes = exp("tributoAntes") && conAtaqueUtil.length
+            && (haceAlgoAlEntrar || inf.prioritario
+                || /inflicts? (Battle )?Damage to your opponent/i.test(textoDe(c))
+                || atk(c) > golpeTributos + 200);
+          if(conAtaqueUtil.length && !grandeAntes){
             /* Esto no es una preferencia, es un ORDEN: la invocación sigue
                ahí en la Main Phase 2 y el ataque no vuelve. Con un simple
                −2.2 el Goblin de 2300 seguía ganando la comparación y se
@@ -1214,6 +1302,8 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
         p = (magias >= 2 || limite) ? 5.0 : magias === 1 ? 2.2 : 1.0;
         por = `invocar Royal Magical Library (boca arriba carga contadores: ${magias} mágica(s) que jugar ya${limite ? ", y Level Limit la protege" : ""})`;
       }
+      if(soloParaMain2(l, c, inf)){ p -= 1.2; firme(IA.SELECT_SUMMON, i);
+        por += " (pudo salir en la Main 1 a pegar: en la Main 2 solo se enseña; se guarda)"; }
       añadir(p, IA.SELECT_SUMMON, i, por);
     });
 
@@ -1300,6 +1390,8 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
           }
         }
       }
+      if(soloParaMain2(l, c, inf)){ p = Math.min(p - 1.6, 0.6); firme(IA.SELECT_SPECIAL_SUMMON, i);
+        por += " (pudo salir en la Main 1 a pegar: en la Main 2 solo se enseña; se guarda)"; }
       añadir(p, IA.SELECT_SPECIAL_SUMMON, i, por);
     });
 
@@ -1439,6 +1531,11 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
       }
       if(exp("atadura") && ataduraSinBlanco(v, c)){
         añadir(0.02, IA.SELECT_ACTIVATE, i, `${por} (todo lo suyo ya está atado por otra igual)`);
+        return;
+      }
+      if(exp("skillDrain") && Number(l.location) === 4 && skillDrainActivo(v)){
+        añadir(0.02, IA.SELECT_ACTIVATE, i, `${por} (Skill Drain niega el efecto de los monstruos en la mesa)`);
+        firme(IA.SELECT_ACTIVATE, i);
         return;
       }
       /* ══ LA ATADURA ES PARA LO QUE ME GANA ══
@@ -1713,6 +1810,21 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
             por += ` (declaro ${t.nombre}: me llevo ${t.suyos} suyo${t.suyos === 1 ? "" : "s"}${t.mios ? ` y pierdo ${t.mios}` : ""})`;
             break;
           }
+          if(exp("ringPropio") && nom === "Ring of Destruction"){
+            const x = ringLetal(v);
+            if(x){ p = 9.5; despeja = true; objetivoForzado = { carta:"Ring of Destruction", uid:x.uid, por:`quema ${atk(x)} y le quedan ${v.lp.rival}` };
+                   por += ` (Ring a ${x.mia ? "mi " : "su "}${x.nombre}: quema ${atk(x)} a los dos y él tiene ${v.lp.rival})`; break; }
+          }
+          /* ══ NOBLEMAN SOLO VA A LO QUE TIENE BOCA ABAJO (10-12) ══
+             Reddit: «la CPU de Umi usó Nobleman of Crossout en su propio
+             monstruo». Con un solo monstruo suyo, boca arriba, y ataque de
+             sobra para rematar, la regla del remate de abajo ponía la carta
+             a 9,5: «quitar ese monstruo abre el golpe». Nobleman no puede
+             con un boca arriba, y el único objetivo legal era mi tapada. */
+          if(exp("noblemanBlanco") && n>=2 && nom === "Nobleman of Crossout"
+             && !v.monstruosRival.some(c2 => c2.bocaAbajo)){
+            p = 0.1; vetado = true; por += " (no tiene nada boca abajo: el único blanco sería mío)"; break;
+          }
           const objetivo = inf.soloCaraArriba
             ? (v.monstruosRival.some(c2=>!c2.bocaAbajo) ? amenazaMayor({ ...v, monstruosRival: v.monstruosRival.filter(c2=>!c2.bocaAbajo) }) : null)
             : amenazaMayor(v);
@@ -1779,7 +1891,7 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
               : noLoMato ? 2.4 + prisa*1.6
               : 1.0 + prisa;
             if(remata) por += " (remata la partida)";
-            if(meMata){ vetado = true; por += " (ese daño me mata a mí también)"; }
+            if(meMata){ vetado = true; por += " (ese daño me mata a mí también)"; if(exp("noblemanBlanco")) break; }
             /* Y si de todas formas lo mato en combate, la nota de arriba ya
                decía 0.6 y esta rama la pisaba: el log ponía "lo mato en
                combate, no la gasto" y acto seguido la gastaba. */
@@ -2277,8 +2389,12 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
              reportó verlo tumbar su propio Dekoichi recién invocado. */
           if(nom==="Book of Moon" || nom==="Enemy Controller"){
             // ¿hay un monstruo suyo que me frena y cuya DEFENSA sí supero?
-            const desbloquea = v.monstruosRival.some(r=>!r.bocaAbajo && !esFicha(r) &&
-              v.monstruos.some(y=>!y.bocaAbajo && !y.defensa &&
+            /* «Le paso por encima» pide una batalla por delante y alguien
+               que aún no haya atacado: en la Main Phase 2 lo tumbado se
+               queda ahí y él lo voltea en su turno (10-12, el TER de E). */
+            const conBatallaBom = !exp("terLimpiar") || (!!m.to_bp && v.fase === 0x4);
+            const desbloquea = conBatallaBom && v.monstruosRival.some(r=>!r.bocaAbajo && !esFicha(r) &&
+              v.monstruos.some(y=>!y.bocaAbajo && !y.defensa && y.atacoTurno !== v.turno &&
                                   atk(y) <= atk(r) && atk(y) > def(r)));
             p = desbloquea ? 2.8 : 0.05;
             por += desbloquea ? " (lo tumbo y le paso por encima)"
@@ -3470,7 +3586,29 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
     if(!mata && muero){
       const cr = valeCrash(c, recordada, v);
       if(cr){ s = 0.5 + cr.vale; traza(`me estrello con ${c.nombre}: ${cr.por}`, { valor:+s.toFixed(2) }); }
-    } else if(mata && muero && exp("crashFloater") && !c.prestado && rolDe(c) === "floater"
+    }
+    /* ══ EL TER SUELTA LO QUE TIENE PARA COGER ALGO MEJOR (10-12) ══
+       Reddit: «la CPU no sabe hacer lo del Thousand-Eyes Restrict de atacar
+       a un monstruo con más ataque para que se destruya el que tiene
+       absorbido y luego absorber el más fuerte». El TER solo lleva un
+       equipo a la vez y, si va a morir en combate, muere el equipo en su
+       lugar. Atacando a algo más grande pierdo el que tenía (era suyo), me
+       como la diferencia y en la Main Phase 2 me llevo el grande. Solo si
+       hoy no ha absorbido (una vez por turno) y la diferencia se paga. */
+    if(exp("terRota") && muero && canon(c.nombre ?? "") === "Thousand-Eyes Restrict" && !c.bocaAbajo
+       && atk(c) > 0 && !recordada.bocaAbajo && !recordada.defensa && !esFicha(recordada) && !recordada.mioRobado){
+      const equipo = v.backrow.find(b => b.equipadoA != null && b.equipadoA === c.uid);
+      const usadoHoy = !!equipo && equipo.puestaTurno === v.turno;
+      const daño = Math.max(0, atkEnCombate(recordada, v.lp.rival) - atk(c));
+      const quedo = v.lp.mio - daño;
+      if(equipo && !usadoHoy && quedo > 1000){
+        const gano = valorCarta(recordada) + atk(recordada) / 1000;
+        const vale = 1.0 + gano - daño / (quedo <= 3000 ? 600 : 1200);
+        if(vale > s){ s = vale;
+          traza(`mi TER se deja romper el equipo contra ${recordada.nombre} (me como ${daño}) para absorberlo en la Main 2`, { valor:+vale.toFixed(2) }); }
+      }
+    }
+    if(mata && muero && exp("crashFloater") && !c.prestado && rolDe(c) === "floater"
               && FILTRO_FLOATER[canon(c.nombre ?? "")] && reclutables(v, c).length){
       s += 0.6;    // un cambio con mi floater: él pierde su carta, yo repongo la mía
     }
@@ -3511,6 +3649,25 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
       const trato = valeAtaqueSuicida(c, recordada, v,
         { rebota:!!infoC.rebota, destierra:!!infoC.destierra });
       if(trato && trato.vale > 0) s = Math.max(s, 1.2 + trato.vale);
+    }
+    /* ══ LA LLAVE TUMBADA SE REMATA (10-12) ══
+       E: «pone el TER rival boca abajo pero no lo limpia». Un Thousand-Eyes
+       Restrict (o un Relinquished) boca abajo tiene 0 de defensa y en su
+       turno se voltea y absorbe otra vez: es el primer objetivo de la
+       batalla, por delante de un Breaker que pega 1600. */
+    if(exp("terLimpiar") && recordada.deMemoria && mata && !muero
+       && ABSORBEN.has(canon(recordada.nombre ?? ""))){
+      s += 3.5;
+      traza(`remato ${recordada.nombre} tumbado: si no, lo voltea y absorbe otra vez`, { valor:3.5 });
+    }
+    /* ══ SPIRIT REAPER EN ATAQUE ES DAÑO GRATIS (10-12) ══
+       Reddit: «la CPU no ataca a Spirit Reaper cuando está en ataque». No
+       muere en combate, así que «le gano» no vale; pero en ataque la
+       diferencia la recibe su dueño y mi monstruo vuelve entero. */
+    if(exp("reaperAtaque") && infoR.inmuneCombate && !recordada.bocaAbajo && !recordada.defensa
+       && !muero && atk(c) > atkEnCombate(recordada, v.lp.rival)){
+      const daño = atk(c) - atkEnCombate(recordada, v.lp.rival);
+      s = Math.max(s, 0.6 + daño / 1500 + (daño >= v.lp.rival ? 9 : 0));
     }
     /* Si la conozco de haberla visto, el resultado del combate no es
        una apuesta: se apunta en el log para poder auditarlo. */
@@ -4000,19 +4157,38 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
   /* El monstruo que el RIVAL acaba de invocar y con el que puede hacer algo
      que me duela en cuanto tenga la mano: si me llega a mí la ventana, es
      que ha pasado la prioridad sin usarlo. */
+  /* ══ LA PRIORIDAD DE BREAKER ES EL CONTADOR (10-12) ══
+     E: «el efecto prio de Breaker es ganar el contador, no el efecto de
+     destruir». Al invocarlo, lo primero que sale es el disparador que le
+     pone el contador, y esa es la única ventana que tengo: cuando se
+     resuelve, el jugador del turno tiene la mano y rompe mi tapada sin que
+     yo pueda contestar. Book of Moon en respuesta al contador lo deja boca
+     abajo y sin contador (un monstruo boca abajo no lleva contadores:
+     check-rulings-1012), o sea un 1600 que ya no rompe nada. */
+  const contadorDeBreaker = arriba => exp("breakerContador") && !!arriba && arriba.controller !== yo
+    && (duel.cadena?.length ?? 0) === 1 && canon(names[arriba.code]?.name ?? "") === "Breaker the Magical Warrior";
   const recienInvocadoSuyo = (v, arriba) => {
     const ui = duel.ultimaInvocada;
-    if(!ui || ui.turno !== duel.turnCount || v.turnoMio || arriba) return null;
+    const contador = contadorDeBreaker(arriba);
+    if(!ui || ui.turno !== duel.turnCount || v.turnoMio || (arriba && !contador)) return null;
     if(![0x4, 0x100].includes(v.fase)) return null;
     const x = v.monstruosRival.find(r => r.uid === ui.uid && !r.bocaAbajo);
     if(!x) return null;
+    if(contador){
+      if(canon(x.nombre ?? "") !== "Breaker the Magical Warrior") return null;
+      /* Vale si el contador me rompe algo (tengo backrow) o si con 1900
+         le gana a lo que tengo y con 1600 no. */
+      const miMejor = Math.max(0, ...v.monstruos.filter(y => !y.bocaAbajo).map(y => poder(y)));
+      const loQueRompe = v.backrow.filter(b => !["Book of Moon","Ring of Destruction"].includes(canon(b.nombre ?? "")));
+      return (loQueRompe.length > 0 || (miMejor >= 1600 && miMejor < 1900)) ? x : null;
+    }
     const cond = IGNICION_PELIGROSA[canon(x.nombre ?? "")];
     return cond && cond(v, x) ? x : null;
   };
   /* ¿Activaría ahora este efecto en mi Main Phase? Se le pregunta a la
      misma heurística con una lista de jugadas que solo tiene esa. */
   const loActivariaAhora = l => {
-    const g = { plan: ultimoPlanIdle, letal: objetivoLetal, prest: objetivoPrestamo, giro: giroPendiente };
+    const g = { plan: ultimoPlanIdle, letal: objetivoLetal, prest: objetivoPrestamo, giro: giroPendiente, forz: objetivoForzado };
     try{
       const falso = { type:T.SELECT_IDLECMD, player:yo, summons:[], special_summons:[], pos_changes:[],
                       monster_sets:[], spell_sets:[], activates:[l],
@@ -4020,14 +4196,15 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
       const r = mainPhase(falso, 0);
       return r?.action === IA.SELECT_ACTIVATE;
     } finally {
-      ultimoPlanIdle = g.plan; objetivoLetal = g.letal; objetivoPrestamo = g.prest; giroPendiente = g.giro;
+      ultimoPlanIdle = g.plan; objetivoLetal = g.letal; objetivoPrestamo = g.prest; giroPendiente = g.giro; objetivoForzado = g.forz;
     }
   };
 
   function cadena(m, intento){
     puntosCadena = [];
+    objetivoForzado = null;
     const v = vistaDe(duel, yo, db, names);
-    const opciones = (m.selects||[]).map((l,i)=>({ i, c:cartaDeLista(l) }));
+    const opciones = (m.selects||[]).map((l,i)=>({ i, c:cartaDeLista(l), loc:Number(l.location) }));
     if(!opciones.length) return { type:R.SELECT_CHAIN, index:null };
     if(m.forced) return { type:R.SELECT_CHAIN, index: intento % opciones.length };
 
@@ -4129,6 +4306,44 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
         }
       }
     }
+    /* ¿Esta carta mía se va al cementerio con lo que se está resolviendo?
+       (MST que la señala, o un barrido de backrow.) Ver Sistema H abajo. */
+    const condenadaYa = o => o.c?.uid != null && (duel.objetivosCadena?.has?.(o.c.uid)
+      || (exp("barrido") && !!negando && BARREN_BACKROW.has(canon(negando.nombre)) && v.backrow.some(b => b.uid === o.c.uid)));
+    /* El mejor uso de una Book of Moon que se pierde igual. */
+    const usoBomCondenada = v => {
+      const fases = [8,16,32,64,128];
+      const enSuBatallaOMas = !v.turnoMio && (fases.includes(duel.phase) || duel.phase === 0x100 || duel.phase === 0x200);
+      const atacantesMios = v.monstruos.filter(x => !x.bocaAbajo && !x.defensa && atk(x) > 0 && x.atacoTurno !== v.turno);
+      let mejor = null;
+      const probar = (x, valor, por) => { if(valor > 0.3 && (!mejor || valor > mejor.valor)) mejor = { uid:x.uid, valor, por }; };
+      for(const x of v.monstruosRival){
+        if(x.bocaAbajo || esFicha(x) || x.mioRobado) continue;
+        const nomX = canon(x.nombre ?? "");
+        /* ¿Se queda boca abajo? En su turno, si ya entró, se volteó o atacó
+           (no puede cambiar otra vez), o si ya no le queda Main Phase. En
+           el mío, todo mi turno. */
+        const sigueAbajo = v.turnoMio || duel.phase === 0x200
+          || x.entroTurno === v.turno || x.volteoTurno === v.turno || x.atacoTurno === v.turno;
+        let valor = valorCarta(x) * 0.4;
+        const por = [];
+        if(sigueAbajo){ valor += 1.0; por.push(`${x.nombre} se queda boca abajo`); }
+        if(atacante && duel.atacante?.uid === x.uid){ valor += 2.0; por.push("corto su ataque"); }
+        if(ABSORBEN.has(nomX)){ valor += 2.0; por.push("suelta lo que tiene absorbido"); }
+        if(v.turnoMio && fases.includes(duel.phase) === false && duel.phase === 0x4
+           && atacantesMios.some(a => atk(a) > (Number(x.datos?.defense) || 0))){ valor += 1.0; por.push("y le paso por encima"); }
+        if(infoDe(x).rol === "flip" || ((Number(x.datos?.type) || 0) & 0x200000)){ valor -= 1.5; }
+        if(!sigueAbajo && !enSuBatallaOMas && !(atacante && duel.atacante?.uid === x.uid)) valor -= 0.2;
+        probar(x, valor, por.join(", ") || `a ${x.nombre}`);
+      }
+      for(const x of v.monstruos){
+        if(x.bocaAbajo || esFicha(x)) continue;
+        if(snatchMio(v, x)) probar(x, 1.5, `${x.nombre} robado se queda conmigo`);
+        else if(infoDe(x).rol === "flip" || ((Number(x.datos?.type) || 0) & 0x200000))
+          probar(x, 0.8, `re-tapo mi ${x.nombre} para voltearlo otra vez`);
+      }
+      return mejor;
+    };
     /* ── SU PRIORIDAD, PASADA: responder antes de que use el efecto ── */
     const suRecien = exp("prioridadRival") ? recienInvocadoSuyo(v, arriba) : null;
     const sinReserva = new Set();
@@ -4138,6 +4353,11 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
       const inf = infoDe(o.c), nom = canon(o.c.nombre);
       if(exp("atadura") && ataduraSinBlanco(v, o.c)) return -1;
       if(negadaPorDecreto(v, o.c)) return -1;
+      if(exp("skillDrain") && o.loc === 4 && skillDrainActivo(v)) return -1;
+      if(exp("ringPropio") && nom === "Ring of Destruction" && ringLetal(v)){
+        traza(`Ring of Destruction: quema letal (${ringLetal(v).nombre})`);
+        sinReserva.add(o.i); return 9.5;
+      }
       /* El rival ha invocado BLS, Chaos Sorcerer, TIV… y me ha pasado la
          ventana sin usar el efecto: en cuanto tenga la mano lo usará, y
          entonces tumbarlo o romperlo ya no lo para. Book of Moon ahora lo
@@ -4236,6 +4456,18 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
         return v.fase === 0x4 ? 3.0 : 2.6;
       }
       if(nom==="Book of Moon"){
+        /* ══ SI SE VA IGUALMENTE, QUE SIRVA DE ALGO (10-12) ══
+           Reddit: «la CPU sabe activar Scapegoat cuando se la van a
+           destruir, pero no Book of Moon ni Ring». Las reglas de abajo
+           (no en mi turno, no en su Main Phase) son para una Book of Moon
+           que se puede guardar; señalada por una MST o con un Heavy Storm
+           resolviéndose, guardarla es perderla. Se busca el mejor uso. */
+        if(exp("condenadaBom") && condenadaYa(o)){
+          const u = usoBomCondenada(v);
+          if(u){ objetivoForzado = { carta:"Book of Moon", uid:u.uid, por:u.por }; sinReserva.add(o.i);
+                 traza(`Book of Moon se va igualmente: ${u.por}`); return 2.6; }
+          return -1;
+        }
         /* LA JUGADA QUE MÁS SALÍA EN EL ESCÁNER: 194 veces en 300 partidas,
            el bot encadenaba su propia Book of Moon a su propia invocación,
            con el campo rival vacío o solo con tapadas. Aquí no había
@@ -4251,6 +4483,17 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
            Main Phase del rival no para nada: lo vuelve a voltear gratis.
            Se guarda para la batalla (el ataque, o la entrada en la Battle
            Phase, donde ya no puede voltearlo). */
+        /* ══ SU TER VA A ABSORBER: SE TUMBA EN RESPUESTA (10-12) ══
+           Boca abajo el TER no puede equiparse nada: el efecto se resuelve
+           en vano y mi monstruo se queda conmigo. Y como ya cambió de
+           posición, no lo voltea otra vez este turno: en el mío lo remato
+           (ver `terLimpiar`). */
+        if(exp("terLimpiar") && negando && ABSORBEN.has(canon(negando.nombre ?? "")) && arriba?.uid != null
+           && v.monstruosRival.some(x => x.uid === arriba.uid && !x.bocaAbajo)){
+          objetivoForzado = { carta:"Book of Moon", uid:arriba.uid, por:`tumbo su ${negando.nombre} antes de que absorba` };
+          sinReserva.add(o.i);
+          return 4.5;
+        }
         if(exp("bomBatalla") && !atacante && !enBatalla) return -1;
         /* ══ CREATURE SWAP NO APUNTA ══
            E, torneo del 18-09 tarde: «turno 2 book of moon no me
@@ -4841,6 +5084,25 @@ export function crearCerebro({ X, duel, db, names, nivel="normal", yo=1, log, la
       return { type: m.type===T.SELECT_TRIBUTE?R.SELECT_TRIBUTE:R.SELECT_CARD, indicies:idx };
     }
 
+    /* El objetivo que se decidió al activar la carta (ver `objetivoForzado`). */
+    if(objetivoForzado && m.type===T.SELECT_CARD){
+      const top = duel.cadena?.at(-1);
+      if(top?.controller === yo && canon(names[top.code]?.name ?? "") === objetivoForzado.carta){
+        const f = objetivoForzado; objetivoForzado = null;
+        const k = lista.findIndex(l => duel.at(l.controller, l.location, l.sequence)?.uid === f.uid);
+        if(k >= 0){ traza(`objetivo de ${f.carta}: ${f.por}`); return { type:R.SELECT_CARD, indicies:[k] }; }
+      }
+    }
+    /* Ring of Destruction mío resolviéndose: si algún objetivo quema letal,
+       ese (aunque lo haya activado la simulación o la cadena). */
+    if(exp("ringPropio") && m.type===T.SELECT_CARD){
+      const top = duel.cadena?.at(-1);
+      if(top?.controller === yo && canon(names[top.code]?.name ?? "") === "Ring of Destruction"){
+        const x = ringLetal(vistaAhora());
+        const k = x ? lista.findIndex(l => duel.at(l.controller, l.location, l.sequence)?.uid === x.uid) : -1;
+        if(k >= 0){ traza(`Ring a ${x.nombre}: quema letal`); return { type:R.SELECT_CARD, indicies:[k] }; }
+      }
+    }
     /* Elegir a quién atacar. Antes se cogía "la carta más valiosa", que
        es justo como un monstruo se suicida contra otro más grande. */
     const enBatalla = [8,16,32,64,128].includes(duel.phase);

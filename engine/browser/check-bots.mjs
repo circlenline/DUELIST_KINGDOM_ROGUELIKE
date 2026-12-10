@@ -16,7 +16,8 @@ const c=[
 
  ["modo sin cadenas respeta tus disparadores del cementerio",
    /chainMode==="nunca" && !disparadorDesdeGY/.test(js)],
- ["el botón cicla los tres modos", /const CICLO=\{auto:"always", always:"nunca", nunca:"auto"\}/.test(js)],
+ /* Desde el 19-11 son cuatro: «cuando tiene sentido» va entre auto y siempre. */
+ ["el botón cicla los cuatro modos", /const CICLO=\{auto:"sentido", sentido:"always", always:"nunca", nunca:"auto"\}/.test(js)],
 
  ["historial visual con miniaturas", /function alHistorial/.test(js) && /id="historial"/.test(html)
    && /#historial \.hcarta\{/.test(css)],

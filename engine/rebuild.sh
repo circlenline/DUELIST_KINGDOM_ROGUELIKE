@@ -7,6 +7,8 @@ echo "── datos ──"
 [ -f "$W/data/full_cards.json" ] || python3 "$W/data/export_cards.py"
 echo "── Retro Pack 2 (modo draft) ──"
 [ -d "$W/draft" ] && ( cd "$W/draft" && node importar-rp02.mjs | head -1 )
+echo "── fichas que crean las cartas del pool ──"
+( cd "$W/browser" && node fichas-subset.mjs | tail -1 )
 echo "── scripts Lua de todo el pool ──"
 cd "$W/browser" && node build-scripts.mjs "$W/data/goat-pool.json"
 echo "── simulador ──"
@@ -39,6 +41,8 @@ node check-maestria.mjs 2>&1 | tail -1
 node check-barajatapadas.mjs 2>&1 | tail -1
 # Va después del deck builder a propósito: lee los DOS html construidos.
 node check-movil.mjs 2>&1 | tail -1
+# Límites de copias y atributos en el deck builder (Reddit, 10-12).
+node check-limites.mjs 2>&1 | tail -1
 # El juego en inglés tiene que estar en inglés: `check-idioma` mira el
 # mecanismo, esto recorre las pantallas y LEE lo que sale.
 node check-ingles.mjs 2>&1 | tail -1
@@ -87,6 +91,10 @@ node check-rulings-2509.mjs 2>&1 | tail -1
 node check-prioridad.mjs 2>&1 | tail -1
 # La moneda (Fairy Box, Gatling Dragon…) tiene que salir cara a veces: semilla mezclada.
 node check-moneda.mjs 2>&1 | tail -1
+# Las fichas que crean las cartas (Lekunga, Ojama Trio…) existen en la base del motor.
+node check-tokens.mjs 2>&1 | tail -1
+# El feedback del 10-12: TER, contador de Breaker, Spirit Reaper, Ring a lo propio, Skill Drain.
+node check-rulings-1012.mjs 2>&1 | tail -1
 # Replays de torneo de DuelingBook: que el importador lea bien la final del GFCEU 2026 y el marcador se empaquete.
 ( cd "$W/replays" && node build-bookmarklet.mjs >/dev/null && node check-replays.mjs 2>&1 | tail -1 )
 # Modo draft: la IA de picks, el constructor y el suizo (sin motor), y las 101 cartas EN el motor.

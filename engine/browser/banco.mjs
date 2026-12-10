@@ -284,8 +284,13 @@ const ataqueContra = (mio, suyo, extra={}) => () => {
   return { d, q: preguntaBatalla([d.zones[0][L.MZONE][0]]) };
 };
 
-pos("combate", "no ataca a Spirit Reaper, que no muere en combate",
-    "goatformat", () => ({ ...ataqueContra("Airknight Parshath","Spirit Reaper")(),
+/* 10-12: esta posición estaba MAL planteada. Spirit Reaper en ataque no
+   muere, pero la diferencia la recibe su dueño (Reddit: «la CPU no ataca a
+   Spirit Reaper cuando está en ataque»), y Airknight encima perfora y roba.
+   Lo que no se ataca es un Spirit Reaper en DEFENSA con un monstruo que no
+   perfora: no pasa nada. La de ataque está en «reddit 10-12». */
+pos("combate", "no ataca a Spirit Reaper en defensa, que no muere en combate",
+    "goatformat", () => ({ ...ataqueContra("Luster Dragon",{ carta:"Spirit Reaper", pos:P.DEF })(),
       bien: r => r?.action !== BA.SELECT_BATTLE }));
 
 pos("combate", "no se lanza contra D.D. Warrior Lady",
@@ -3389,6 +3394,143 @@ pos("floaters 19-11", "…y con Bottomless Trap Hole, también (lo que sale es i
     "contraejemplo", () => {
   const d = mesa({ mios:{ campo:["Luster Dragon"], mt:["Bottomless Trap Hole"] }, suyos:{ campo:["Pyramid Turtle"], mano:["Pot of Greed"] }, turno:6 });
   return { d, q: preguntaBatalla([d.zones[0][L.MZONE][0]]), bien: r => r?.action === BA.SELECT_BATTLE };
+});
+/* ══════════════ FEEDBACK DE E Y DE REDDIT (10-12) ══════════════
+   E: «a veces pone el TER rival boca abajo pero no lo limpia», «el efecto
+   prio de Breaker es ganar el contador», «invoca BLS, Chaos Sorcerer o
+   Vampire Lord en la Main 2». Reddit (Ordinary-Breakfast-3): Nobleman
+   sobre lo propio, el truco del TER, Book of Moon y Ring condenados, BLS
+   con Skill Drain, Spirit Reaper en ataque, Ring a lo propio para ganar.
+   Los rulings, preguntados al motor en check-rulings-1012.mjs. */
+const terTapadoConocido = (mio, extraSuyo = []) => {
+  const d = mesa({ mios:{ campo:[mio] }, suyos:{ campo:[{ carta:"Thousand-Eyes Restrict", pos:P.TAPADA|P.DEF }, ...extraSuyo], mano:["Pot of Greed"] }, turno:8, fase:0x8 });
+  recuerda(d, d.zones[1][L.MZONE][0]);
+  return d;
+};
+pos("feedback 10-12", "su TER tumbado (lo vi) y un Breaker en ataque: el golpe va al TER",
+    "E, 10-12: «pone el TER rival boca abajo pero no lo limpia»", () => {
+  const d = terTapadoConocido("Luster Dragon", ["Breaker the Magical Warrior"]);
+  return { d, previo: cb => cb(preguntaBatalla([d.zones[0][L.MZONE][0]]), 0),
+           q: preguntaObjetivo(d.zones[1][L.MZONE].filter(Boolean)), bien: r => r?.indicies?.[0] === 0 };
+});
+pos("feedback 10-12", "Book of Moon a su TER en mi Main Phase 2: no (lo voltea y absorbe otra vez)",
+    "E, 10-12: «al turno siguiente está en una situación incluso peor»", () => {
+  const d = mesa({ mios:{ campo:["Luster Dragon"], mano:["Book of Moon"] }, suyos:{ campo:[{ carta:"Thousand-Eyes Restrict", atkReal:1900, defReal:1600 }], mano:["Pot of Greed"] }, turno:8, fase:0x100 });
+  return { d, q: preguntaIdle({ activa:[d.zones[0][L.HAND][0]], bp:false }), bien: r => r?.action !== IA.SELECT_ACTIVATE };
+});
+pos("feedback 10-12", "…y en la Main Phase 1, con quien le pegue, sí",
+    "contraejemplo", () => {
+  const d = mesa({ mios:{ campo:["Luster Dragon"], mano:["Book of Moon"] }, suyos:{ campo:[{ carta:"Thousand-Eyes Restrict", atkReal:1900, defReal:1600 }], mano:["Pot of Greed"] }, turno:8 });
+  return { d, q: preguntaIdle({ activa:[d.zones[0][L.HAND][0]] }), bien: r => r?.action === IA.SELECT_ACTIVATE };
+});
+pos("feedback 10-12", "Tsukuyomi en la Main Phase 2 contra su TER: no se invoca para tumbarlo",
+    "E, 10-12", () => {
+  const d = mesa({ mios:{ mano:["Tsukuyomi"], campo:["Luster Dragon"] }, suyos:{ campo:[{ carta:"Thousand-Eyes Restrict", atkReal:1900, defReal:1600 }], mano:["Pot of Greed"] }, turno:8, fase:0x100 });
+  const h = d.zones[0][L.HAND];
+  return { d, q: preguntaIdle({ invoca:[h[0]], coloca:[h[0]], bp:false }), bien: r => r?.action !== IA.SELECT_SUMMON };
+});
+pos("feedback 10-12", "su TER va a absorber a mi monstruo: Book of Moon en respuesta",
+    "check-rulings-1012, caso 5", () => {
+  const d = mesa({ mios:{ campo:["Luster Dragon"], mt:["Book of Moon"] }, suyos:{ campo:["Thousand-Eyes Restrict"], mano:["Pot of Greed"] }, turno:9, turnPlayer:1, fase:0x4 });
+  d.cadena = [{ code:cod("Thousand-Eyes Restrict"), controller:1, uid:d.zones[1][L.MZONE][0].uid }];
+  d.objetivosCadena = new Set([d.zones[0][L.MZONE][0].uid]);
+  return { d, q: preguntaCadena([d.zones[0][L.SZONE][0]]), bien: r => r?.index === 0 };
+});
+const terConEquipo = (puesta) => {
+  const d = mesa({ mios:{ campo:[{ carta:"Thousand-Eyes Restrict", atkReal:1400, defReal:1200 }], mt:[{ carta:"Mystic Swordsman LV2", pos:P.ATK }] },
+                   suyos:{ campo:["Jinzo"], mano:["Pot of Greed"] }, turno:8, fase:0x8 });
+  d.zones[0][L.SZONE][0].equipadoA = d.zones[0][L.MZONE][0].uid; d.zones[0][L.SZONE][0].puestaTurno = puesta;
+  return d;
+};
+pos("feedback 10-12", "mi TER (con un 1400) ataca a su Jinzo para soltar el equipo y absorberlo en la Main 2",
+    "Reddit, 10-12: «atacar a un monstruo con más ataque para que se destruya el absorbido»", () => {
+  const d = terConEquipo(6);
+  return { d, q: preguntaBatalla([d.zones[0][L.MZONE][0]]), bien: r => r?.action === BA.SELECT_BATTLE };
+});
+pos("feedback 10-12", "…pero si ya absorbió hoy, no (una vez por turno)",
+    "contraejemplo", () => {
+  const d = terConEquipo(8);
+  return { d, q: preguntaBatalla([d.zones[0][L.MZONE][0]]), bien: r => r?.action !== BA.SELECT_BATTLE };
+});
+pos("feedback 10-12", "Spirit Reaper en ATAQUE: se le ataca (no muere, pero su dueño se come la diferencia)",
+    "Reddit, 10-12: «la CPU no ataca a Spirit Reaper en ataque»", () => ({
+  ...ataqueContra("Luster Dragon","Spirit Reaper")(), bien: r => r?.action === BA.SELECT_BATTLE }));
+pos("feedback 10-12", "Ring of Destruction colocada: a mi Luster Dragon (1900) con él a 1800 y yo a 4000",
+    "Reddit, 10-12: «no sabe apuntar Ring a su propio monstruo para ganar por daño»", () => {
+  const d = mesa({ mios:{ campo:["Luster Dragon"], mt:["Ring of Destruction"] }, suyos:{ campo:["Sangan"], mano:["Pot of Greed"], mt:["Mirror Force"] }, lp:[4000,1800], turno:8 });
+  return { d, q: preguntaIdle({ activa:[d.zones[0][L.SZONE][0]] }), bien: r => r?.action === IA.SELECT_ACTIVATE };
+});
+pos("feedback 10-12", "…y al resolver, el objetivo es MI Luster Dragon, no su Sangan",
+    "Reddit, 10-12", () => {
+  const d = resolviendo(mesa({ mios:{ campo:["Luster Dragon"] }, suyos:{ campo:["Sangan"] }, lp:[4000,1800], turno:8 }), "Ring of Destruction");
+  return { d, q: preguntaObjetivo([d.zones[1][L.MZONE][0], d.zones[0][L.MZONE][0]]), bien: r => r?.indicies?.[0] === 1 };
+});
+pos("feedback 10-12", "…y en su turno, encadenada, también",
+    "Reddit, 10-12", () => {
+  const d = mesa({ mios:{ campo:["Luster Dragon"], mt:["Ring of Destruction"] }, suyos:{ campo:["Sangan"], mano:["Pot of Greed"] }, lp:[4000,1800], turno:9, turnPlayer:1, fase:0x4 });
+  return { d, q: preguntaCadena([d.zones[0][L.SZONE][0]]), bien: r => r?.index === 0 };
+});
+pos("feedback 10-12", "…pero no si el Ring me mata a mí también (yo a 1500)",
+    "contraejemplo", () => {
+  const d = mesa({ mios:{ campo:["Luster Dragon"], mt:["Ring of Destruction"] }, suyos:{ campo:["Sangan"], mano:["Pot of Greed"] }, lp:[1500,1800], turno:9, turnPlayer:1, fase:0x4 });
+  return { d, q: preguntaCadena([d.zones[0][L.SZONE][0]]), bien: r => r?.index == null };
+});
+pos("feedback 10-12", "su MST señala mi Book of Moon: la uso en su Jinzo antes de perderla",
+    "Reddit, 10-12: «sabe activar Scapegoat cuando la van a destruir, pero no Book of Moon»", () => {
+  const d = mesa({ mios:{ campo:["Luster Dragon"], mt:["Book of Moon"] }, suyos:{ campo:["Jinzo"], mano:["Pot of Greed"] }, turno:9, turnPlayer:1, fase:0x4 });
+  d.cadena = [{ code:cod("Mystical Space Typhoon"), controller:1 }];
+  d.objetivosCadena = new Set([d.zones[0][L.SZONE][0].uid]);
+  return { d, q: preguntaCadena([d.zones[0][L.SZONE][0]]), bien: r => r?.index === 0 };
+});
+pos("feedback 10-12", "…y con su Heavy Storm, igual (en mi turno, con batalla por delante)",
+    "Reddit, 10-12", () => {
+  const d = mesa({ mios:{ campo:["Luster Dragon"], mt:["Book of Moon"] }, suyos:{ campo:["Jinzo"], mano:["Pot of Greed"] }, turno:8 });
+  d.cadena = [{ code:cod("Heavy Storm"), controller:1 }];
+  return { d, q: preguntaCadena([d.zones[0][L.SZONE][0]]), bien: r => r?.index === 0 };
+});
+pos("feedback 10-12", "BLS con un Skill Drain boca arriba: no destierra (el efecto no hace nada)",
+    "Reddit, 10-12 (check-rulings-1012, caso 6)", () => {
+  const d = mesa({ mios:{ campo:["Black Luster Soldier - Envoy of the Beginning"] }, suyos:{ campo:["Airknight Parshath","Jinzo"], mt:[{ carta:"Skill Drain", pos:P.ATK }], mano:["Pot of Greed"] }, turno:8, fase:0x100 });
+  return { d, q: preguntaIdle({ activa:[d.zones[0][L.MZONE][0]], bp:false }), bien: r => r?.action !== IA.SELECT_ACTIVATE };
+});
+pos("feedback 10-12", "…ni Chaos Sorcerer",
+    "Reddit, 10-12", () => {
+  const d = mesa({ mios:{ campo:["Chaos Sorcerer"] }, suyos:{ campo:["Airknight Parshath"], mt:[{ carta:"Skill Drain", pos:P.ATK }], mano:["Pot of Greed"] }, turno:8 });
+  return { d, q: preguntaIdle({ activa:[d.zones[0][L.MZONE][0]] }), bien: r => r?.action !== IA.SELECT_ACTIVATE };
+});
+pos("feedback 10-12", "Nobleman con su único monstruo boca arriba y letal en la mesa: no (el blanco sería mi tapada)",
+    "Reddit, 10-12: «la CPU de Umi usó Nobleman sobre su propio monstruo»", () => {
+  const d = mesa({ mios:{ campo:["Luster Dragon", { carta:"Mermaid Knight", pos:P.TAPADA|P.DEF }], mano:["Nobleman of Crossout"] },
+                   suyos:{ campo:["Airknight Parshath"], mano:["Pot of Greed"] }, lp:[8000,1500], turno:8 });
+  return { d, q: preguntaIdle({ activa:[d.zones[0][L.HAND][0]] }), bien: r => r?.action !== IA.SELECT_ACTIVATE };
+});
+pos("feedback 10-12", "su Breaker recién invocado: Book of Moon al disparador del contador",
+    "E, 10-12: «el efecto prio de Breaker es ganar el contador» (check-rulings-1012, caso 2)", () => {
+  const d = mesa({ mios:{ campo:["Sangan"], mt:["Book of Moon","Mirror Force"] }, suyos:{ campo:["Breaker the Magical Warrior"], mano:["Pot of Greed"] }, turno:9, turnPlayer:1, fase:0x4 });
+  d.ultimaInvocada = { uid:d.zones[1][L.MZONE][0].uid, turno:9, kind:"normal" };
+  d.cadena = [{ code:cod("Breaker the Magical Warrior"), controller:1 }];
+  return { d, q: preguntaCadena([d.zones[0][L.SZONE][0]]), bien: r => r?.index === 0 };
+});
+pos("feedback 10-12", "…pero sin nada mío que romper y nada que le gane por 300, se guarda",
+    "contraejemplo", () => {
+  const d = mesa({ mios:{ campo:["Sangan"], mt:["Book of Moon"] }, suyos:{ campo:["Breaker the Magical Warrior"], mano:["Pot of Greed"] }, turno:9, turnPlayer:1, fase:0x4 });
+  d.ultimaInvocada = { uid:d.zones[1][L.MZONE][0].uid, turno:9, kind:"normal" };
+  d.cadena = [{ code:cod("Breaker the Magical Warrior"), controller:1 }];
+  return { d, q: preguntaCadena([d.zones[0][L.SZONE][0]]), bien: r => r?.index == null };
+});
+pos("feedback 10-12", "Vampire Lord: se tributa el Breaker en la Main 1 (pega 2000 y descarta), no después",
+    "E, 10-12: «invoca Vampire Lord en la Main 2 en vez de la Main 1»", () => {
+  const d = mesa({ mios:{ campo:["Breaker the Magical Warrior"], mano:["Vampire Lord"] }, suyos:{ mano:["Pot of Greed","Pot of Greed"] }, turno:8 });
+  const h = d.zones[0][L.HAND];
+  return { d, q: preguntaIdle({ invoca:[h[0]], coloca:[h[0]] }), bien: r => r?.action === IA.SELECT_SUMMON };
+});
+pos("feedback 10-12", "BLS que ya podía salir en la Main 1: en la Main 2, sin nada que desterrar, se guarda",
+    "E, 10-12: «sin usar el efecto o sin atacar»", () => {
+  const d = mesa({ mios:{ mano:["Black Luster Soldier - Envoy of the Beginning"], gy:["Sangan","Mystic Tomato"] },
+                   suyos:{ mt:["Mirror Force","Sakuretsu Armor"], mano:["Pot of Greed","Pot of Greed","Pot of Greed"] }, lp:[3000,8000], turno:8 });
+  const h = d.zones[0][L.HAND];
+  return { d, previo: cb => { cb(preguntaIdle({ especial:[h[0]] }), 0); d.phase = 0x100; },
+           q: preguntaIdle({ especial:[h[0]], bp:false }), bien: r => r?.action !== IA.SELECT_SPECIAL_SUMMON };
 });
 /* ══════════════ ejecutar ══════════════ */
 const familias = new Map();

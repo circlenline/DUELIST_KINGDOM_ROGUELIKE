@@ -39,7 +39,11 @@ export const PESOS = {
   "Bazoo Return · Worlds": 2, "Monarch": 3, "Clown Control": 2,
   "Cat Control": 2, "Burn Goat Control": 2,
   "PACMAN · DGz Live 212": 2, "Beastdown": 3, "Gravekeeper": 2, "Empty Jar": 1,
-  "Reasoning Gate OTK": 2, "Final Countdown": 1, "Library FTK": 1,
+  /* Reddit (10-12): «de las docenas de veces que he jugado el suizo, no
+     me ha tocado nunca un Reasoning Gate». Con peso 2 salía en un bot de
+     cada 36, y como gana el 41 % de sus cruces se hundía en la tabla: a
+     quien va arriba no le llegaba. Sube a 4. */
+  "Reasoning Gate OTK": 4, "Final Countdown": 1, "Library FTK": 1,
   "Earth Aggro": 4, "Warrior Aggro": 3, "Umi · Water Aggro": 2, "Relinquished Control": 2,
 };
 export const pesoDe = nombre => PESOS[nombre] ?? 1;

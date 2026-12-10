@@ -9,11 +9,38 @@
 A Yu-Gi-Oh! **GOAT Format** (April 2005) simulator that runs in a web browser, on PC
 and on phones. It plays against you with a bot built to play like a GOAT player, and
 it has a Duelist Kingdom roguelike, a Swiss tournament with top cut, and rooms to play
-against your friends. Free, no install, no account. **Build 1.3.**
+against your friends. Free, no install, no account. **Build 1.4.**
 
 [![Watch the trailer](docs/img/trailer-readme.jpg)](https://circlenline.github.io/DUELIST_KINGDOM_ROGUELIKE/#trailer)
 
 ---
+
+## Build 1.4 — fixes from Reddit and finishing what it starts
+
+Thanks to everyone who keeps reporting on r/Goat_Format. This build:
+
+- **Lekunga now gives you its token** (it banished the cost and nothing came out). The same bug
+  hit Ojama Trio and seven other cards that create tokens: all fixed.
+- **Deck builder:** the EARTH and FIRE filters were swapped; Sangan and Ring of Destruction show
+  as Limited, Night Assailant and Reinforcement of the Army as Semi-Limited; Ring of Destruction
+  no longer appears twice.
+- **Side decking** keeps your Side Deck (and Main Deck) at the same number of cards, like a real
+  tournament: card for card.
+- **"New duel" in Free Duel** plays the same matchup again instead of sending you to the menu.
+- **More Reasoning Gate in the Swiss tournament.**
+- **The AI finishes the job.** If it flips your Thousand-Eyes Restrict face-down it attacks it
+  before you can flip it back, and it no longer does it in Main Phase 2 with nothing to follow up.
+  It answers your TER's equip with Book of Moon.
+- **New tricks:** its own TER attacks a bigger monster to lose its equip and absorb the big one in
+  Main Phase 2; it attacks Spirit Reaper in Attack Position; it uses Ring of Destruction on its
+  own monster when the burn wins the game.
+- **Fixed misplays:** no more Nobleman of Crossout on its own monster, no Black Luster Soldier or
+  Chaos Sorcerer effect under Skill Drain, and it uses Book of Moon when you're about to destroy
+  it instead of losing it.
+- **Breaker:** it answers your Breaker's Spell Counter trigger with Book of Moon (that's the only
+  window you get: face-down, no counter).
+- **Big monsters in Main Phase 1:** it no longer holds Black Luster Soldier, Chaos Sorcerer,
+  Vampire Lord or a Monarch until Main Phase 2 without attacking or using the effect.
 
 ## Build 1.3 — a smarter AI and more decks
 

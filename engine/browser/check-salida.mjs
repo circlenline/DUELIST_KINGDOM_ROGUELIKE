@@ -139,5 +139,29 @@ else ok(`la pantalla final sale con sus ${botones.length} botones`);
   else ok("y el rincón de controles queda limpio para el duelo nuevo");
 }
 
+/* ── 4 · «NUEVO DUELO» EN EL DUELO LIBRE NO ECHA AL MENÚ (10-12) ──
+   Reddit: «al pulsar Play Again en Duelo libre te saca a la pantalla de
+   inicio». Sin `onNuevo`, la pantalla final recargaba la página. Se mira
+   en el HTML CONSTRUIDO: que `lanzarDuelo` pase `otraVez`, y que en
+   main.js toda pantalla final sin `alTerminar` lleve `otraVez()`. */
+{
+  const sinComentarios = t => t.replace(/\/\*[\s\S]*?\*\//g, "");
+  const cuerpo = nombre => {
+    const i = html.indexOf(`function ${nombre}(`);
+    if(i < 0) return "";
+    const sig = html.indexOf("\nfunction ", i + 10);
+    return sinComentarios(html.slice(i, sig < 0 ? undefined : sig));
+  };
+  if(!/otraVez:\s*\(\)\s*=>\s*lanzarDuelo\(opciones\)/.test(cuerpo("lanzarDuelo")))
+    mal("el duelo libre le pasa al juego cómo volver a lanzarse (`otraVez`)");
+  else ok("el duelo libre le pasa al juego cómo volver a lanzarse");
+  const main = sinComentarios(readFileSync("./src/main.js", "utf-8"));
+  const llamadas = [...main.matchAll(/V\.pantallaFinal\(\{[\s\S]*?\}\)(?=[;\s,)])/g)].map(m => m[0]);
+  const sinSalida = llamadas.filter(t => !/otraVez\(\)|onNuevo/.test(t));
+  if(!llamadas.length || sinSalida.length)
+    mal("toda pantalla final del juego tiene a dónde volver", `${sinSalida.length} de ${llamadas.length} sin onNuevo ni otraVez`);
+  else ok(`las ${llamadas.length} pantallas finales tienen a dónde volver (Reino o el mismo duelo)`);
+}
+
 console.log(`\n${fallos ? "FALLA: " + fallos : "Todo correcto"}`);
 process.exit(fallos ? 1 : 0);

@@ -78,8 +78,12 @@ console.log("\n═══ TORNEO · Bo3 y suizo ═══\n");
      "un Main de 39 no vale");
   es(!TL.sideValido(reg, { main:[...reg.main], side:[...reg.side, 999] }).ok,
      "meter una carta que no registraste no vale");
-  es(!TL.sideValido(reg, { main:[...reg.main, ...reg.side], side:[] }).ok === false,
-     "pero subirlo todo al Main sí, mientras sean las mismas cartas");
+  /* Reddit, 10-12: «al sidear, el juego no obliga a dejar el mazo y el side
+     con el número de cartas que tenían». Antes esto era válido. */
+  es(TL.sideValido(reg, { main:[...reg.main, ...reg.side], side:[] }).ok === false,
+     "subirlo todo al Main NO vale: el Side se queda con las cartas que tenía");
+  es(TL.sideValido(reg, { main:[...reg.main, 900], side:reg.side.slice(1) }).ok === false,
+     "meter una del Side sin sacar otra del Main tampoco");
   let reventó = false;
   try{ TL.aplicarSide(t, "mio", { main:reg.main.slice(0, 30), side:reg.side }); }catch(e){ reventó = true; }
   es(reventó, "aplicar un reparto ilegal lanza error y no cambia nada");

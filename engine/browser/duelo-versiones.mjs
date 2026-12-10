@@ -80,7 +80,10 @@ async function partida(semilla, nuevoEnLado0, mazo){
 let gNuevo=0, gViejo=0, tablas=0, turnos=0;
 const porMazo = new Map();
 const t0=Date.now();
-for(let i=0;i<N;i++){
+/* GOAT_DESDE=k empieza en la partida k: para partir una tanda en trozos
+   que corran a la vez sin repetir semillas. */
+const DESDE = Number(process.env.GOAT_DESDE ?? 0);
+for(let i=DESDE;i<DESDE+N;i++){
   const nuevoEn0 = i%2===0;                      // se alternan los lados
   const mazo = MAZOS[Math.floor(i/2) % MAZOS.length];   // cada mazo, los dos lados
   const r = await partida(1000+i*7919, nuevoEn0, mazo);
