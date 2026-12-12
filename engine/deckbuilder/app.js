@@ -5,6 +5,9 @@
    ══════════════════════════════════════════════════════════════════ */
 const IMG = "https://images.ygoprodeck.com/images/cards/";
 const T_MON=0x1, T_SPELL=0x2, T_TRAP=0x4, T_FUSION=0x40;
+const T_NORMAL=0x10, T_EFECTO=0x20, T_RITUAL=0x80, T_ESPIRITU=0x200, T_UNION=0x400,
+      T_RAPIDA=0x10000, T_CONTINUA=0x20000, T_EQUIPO=0x40000, T_CAMPO=0x80000,
+      T_CONTRA=0x100000, T_VOLTEO=0x200000, T_TOON=0x400000;
 const ATTR={1:"TIERRA",2:"AGUA",4:"FUEGO",8:"VIENTO",16:"LUZ",32:"OSCURIDAD",64:"DIVINO"};
 const RACE={1:"Guerrero",2:"Mago",4:"Hada",8:"Demonio",16:"Zombi",32:"Máquina",
   64:"Aqua",128:"Piro",256:"Roca",512:"Bestia Alada",1024:"Planta",2048:"Insecto",
@@ -12,7 +15,9 @@ const RACE={1:"Guerrero",2:"Mago",4:"Hada",8:"Demonio",16:"Zombi",32:"Máquina",
   131072:"Pez",262144:"Serpiente Marina",524288:"Reptil",1048576:"Psíquico"};
 
 const D = { main:[], extra:[], side:[] };
-let filtro = { texto:"", tipo:"todos", atributo:0, nivel:0, soloPool:true };
+const FILTRO_VACIO = { texto:"", tipo:"todos", atributo:0, nivel:0, soloPool:true,
+  raza:0, subtipo:"", limite:"", uso:"", atkMin:null, atkMax:null, orden:"nombre" };
+let filtro = { ...FILTRO_VACIO };
 
 const $ = s=>document.querySelector(s);
 const base = c => (CARDS[c]?.alias || c);          // las variantes cuentan como la original
@@ -98,6 +103,92 @@ const LIMITE_POR_BASE = (()=>{
 })();
 const limite = code => (LIMITE_POR_BASE.get(base(code)) ?? 3);
 
+/* ══ USO EN EL META (12-12) ══
+   Sale de `engine/data/uso-meta.json`, que genera `uso-meta.mjs` con dos
+   fuentes: los 24 mazos meta del simulador y los replays de torneo de
+   2025-26. Por carta: [% Main/Extra en los mazos meta, % Side en los
+   mazos meta, % de jugadores de torneo a los que se les VIO]. La nota de
+   «uso» es la media de la primera y la tercera: la primera es una lista
+   completa pero pequeña; la tercera es reciente pero es un suelo (una
+   copia que no salió no cuenta). */
+const USO_DE = USO?.uso ?? {};
+const HAY_TORNEO = !!USO?.fuentes?.torneo;
+const usoFila = code => USO_DE[baseNom(nom(code))] ?? null;
+function usoDe(code){
+  const f = usoFila(code); if(!f) return 0;
+  return HAY_TORNEO ? Math.round((f[0] + f[2]) / 2) : Math.round(f[0]);
+}
+const sideDe = code => usoFila(code)?.[1] ?? 0;
+
+/* ── subtipos: qué bits del tipo dicen cada cosa ── */
+const SUBTIPOS = {
+  "normal":   d => (d.type & T_MON) && (d.type & T_NORMAL),
+  "efecto":   d => (d.type & T_MON) && (d.type & T_EFECTO),
+  "ritual":   d => (d.type & T_MON) && (d.type & T_RITUAL),
+  "volteo":   d => (d.type & T_MON) && (d.type & T_VOLTEO),
+  "toon":     d => (d.type & T_MON) && (d.type & T_TOON),
+  "espiritu": d => (d.type & T_MON) && (d.type & T_ESPIRITU),
+  "union":    d => (d.type & T_MON) && (d.type & T_UNION),
+  "m-normal": d => (d.type & T_SPELL) && !(d.type & (T_RAPIDA|T_CONTINUA|T_EQUIPO|T_CAMPO|T_RITUAL)),
+  "m-rapida": d => (d.type & T_SPELL) && (d.type & T_RAPIDA),
+  "m-continua": d => (d.type & T_SPELL) && (d.type & T_CONTINUA),
+  "m-equipo": d => (d.type & T_SPELL) && (d.type & T_EQUIPO),
+  "m-campo":  d => (d.type & T_SPELL) && (d.type & T_CAMPO),
+  "m-ritual": d => (d.type & T_SPELL) && (d.type & T_RITUAL),
+  "t-normal": d => (d.type & T_TRAP) && !(d.type & (T_CONTINUA|T_CONTRA)),
+  "t-continua": d => (d.type & T_TRAP) && (d.type & T_CONTINUA),
+  "t-contra": d => (d.type & T_TRAP) && (d.type & T_CONTRA),
+};
+/* El orden en que se piensa un mazo (el mismo que el binder del Reino):
+   monstruos por nivel, luego mágicas, luego trampas, y las fusiones al
+   final porque no van al Main. */
+function rangoTipo(d){
+  if(d.type & T_FUSION) return 900 + (d.level||0);
+  if(d.type & T_MON) return (d.type & T_RITUAL ? 100 : 0) + (d.level||0);
+  if(d.type & T_SPELL){
+    const sub = d.type & T_RAPIDA ? 1 : d.type & T_CONTINUA ? 2 : d.type & T_EQUIPO ? 3
+              : d.type & T_CAMPO ? 4 : d.type & T_RITUAL ? 5 : 0;
+    return 300 + sub;
+  }
+  return 500 + (d.type & T_CONTINUA ? 1 : d.type & T_CONTRA ? 2 : 0);
+}
+const esMon = d => !!(d.type & T_MON);
+const ORDENES = {
+  "nombre":  null,
+  "atk-desc": (a,b,da,db) => (esMon(db)?db.attack:-1) - (esMon(da)?da.attack:-1),
+  "atk-asc":  (a,b,da,db) => (esMon(da)?da.attack:1e5) - (esMon(db)?db.attack:1e5),
+  "def-desc": (a,b,da,db) => (esMon(db)?db.defense:-1) - (esMon(da)?da.defense:-1),
+  "nivel-desc": (a,b,da,db) => (esMon(db)?db.level:-1) - (esMon(da)?da.level:-1),
+  "nivel-asc":  (a,b,da,db) => (esMon(da)?da.level:99) - (esMon(db)?db.level:99),
+  "tipo":    (a,b,da,db) => rangoTipo(da) - rangoTipo(db),
+  "uso":     (a,b) => usoDe(b) - usoDe(a) || sideDe(b) - sideDe(a),
+};
+function pasaLimite(code){
+  const l = limite(code);
+  switch(filtro.limite){
+    case "0": return l === 0;
+    case "1": return l === 1;
+    case "2": return l === 2;
+    case "12": return l === 1 || l === 2;
+    case "3": return l === 3;
+    default: return true;
+  }
+}
+function pasaUso(code){
+  if(!filtro.uso) return true;
+  if(filtro.uso === "side") return sideDe(code) >= 20;
+  const u = usoDe(code);
+  return filtro.uso === "jugadas" ? u > 0 : u >= +filtro.uso;
+}
+/* Cuántos filtros de la segunda fila están puestos (para el botón). */
+function filtrosAvanzados(){
+  let n = 0;
+  for(const k of ["atributo","nivel","raza","subtipo","limite","uso"]) if(filtro[k]) n++;
+  if(filtro.atkMin != null) n++;
+  if(filtro.atkMax != null) n++;
+  return n;
+}
+
 function puedeAñadir(code, zona){
   const d=dat(code); if(!d) return "carta desconocida";
   if(copias(code) >= limite(code))
@@ -123,6 +214,7 @@ function quitar(zona, i){ D[zona].splice(i,1); pintarDeck(); }
 function filtrar(){
   const q = filtro.texto.trim().toLowerCase();
   const res=[], vistos=new Set();
+  const conAtk = filtro.atkMin != null || filtro.atkMax != null;
   for(const k in CARDS){
     const code=+k, d=CARDS[k];
     if(filtro.soloPool && hayPool && !poolSet.has(code)) continue;
@@ -133,6 +225,16 @@ function filtrar(){
     if(filtro.tipo==="fusion"   && !(d.type & T_FUSION)) continue;
     if(filtro.atributo && d.attribute!==filtro.atributo) continue;
     if(filtro.nivel && d.level!==filtro.nivel) continue;
+    if(filtro.raza && (!(d.type & T_MON) || +d.race!==filtro.raza)) continue;
+    if(filtro.subtipo && !SUBTIPOS[filtro.subtipo]?.(d)) continue;
+    /* Con un rango de ATK, lo que no tiene ATK (mágicas y trampas) no entra. */
+    if(conAtk){
+      if(!(d.type & T_MON)) continue;
+      if(filtro.atkMin != null && d.attack < filtro.atkMin) continue;
+      if(filtro.atkMax != null && d.attack > filtro.atkMax) continue;
+    }
+    if(!pasaLimite(code)) continue;
+    if(!pasaUso(code)) continue;
     if(q){
       const n=(TEXTS[k]?.[0]??"").toLowerCase();
       if(!n.includes(q) && !(TEXTS[k]?.[1]??"").toLowerCase().includes(q)) continue;
@@ -145,14 +247,23 @@ function filtrar(){
     if(vistos.has(clave)) continue;
     vistos.add(clave);
     res.push(code);
-    if(res.length>=400) break;
   }
-  res.sort((a,b)=>nom(a).localeCompare(nom(b)));
+  /* Se ordena ANTES de recortar a 400: recortando primero, «ordenar por
+     ATK» enseñaba los 400 primeros de la base ordenados, no los 400 de
+     más ATK. Los empates, por nombre, para que no bailen al repintar. */
+  const cmp = ORDENES[filtro.orden];
+  res.sort((a,b)=> (cmp ? cmp(a,b,CARDS[a],CARDS[b]) : 0) || nom(a).localeCompare(nom(b)));
   return res;
 }
+const MAX_RESULTADOS = 400;
 function pintarResultados(){
-  const res=filtrar();
-  $("#conteo").textContent = T(`${res.length}${res.length>=400?"+":""} cartas`);
+  const todo=filtrar(), res=todo.slice(0, MAX_RESULTADOS);
+  $("#conteo").textContent = T(`${res.length}${todo.length>MAX_RESULTADOS?"+":""} cartas`);
+  const mf=$("#btnMasFiltros"), n=filtrosAvanzados();
+  if(mf) mf.textContent = T("Más filtros") + (n ? ` (${n})` : "");
+  /* El porcentaje solo se pinta en la carta cuando se está mirando el uso:
+     siempre encima sería ruido. */
+  const verUso = filtro.orden==="uso" || !!filtro.uso;
   const g=$("#grid"); g.innerHTML="";
   for(const code of res){
     const d=dat(code), el=document.createElement("div");
@@ -160,7 +271,8 @@ function pintarResultados(){
     el.title = nom(code);
     el.innerHTML=`<img loading="lazy" src="${IMG}${arte(code)}.jpg" alt="">
       <span class="nm">${nom(code)}</span>
-      ${limite(code)<3?`<span class="lim l${limite(code)}">${limite(code)}</span>`:""}`;
+      ${limite(code)<3?`<span class="lim l${limite(code)}">${limite(code)}</span>`:""}
+      ${verUso && (usoDe(code)||sideDe(code)) ? `<span class="uso">${filtro.uso==="side" ? "S "+Math.round(sideDe(code)) : usoDe(code)}%</span>`:""}`;
     /* Con el dedo, el toque ABRE la ficha; añadir se hace desde ahí. Antes
        el toque metía la carta en el mazo sin haberla podido leer nunca:
        en el móvil no existe ni el hover ni el clic derecho. */
@@ -241,11 +353,28 @@ function detalle(code, acciones){
   p.innerHTML=`
     <img src="${IMG}${arte(code)}.jpg" alt="">
     <h3>${nom(code)}</h3>
-    <div class="meta">${mon ? `${ATTR[d.attribute]??""} · Nivel ${d.level} · ${RACE[+d.race]??""}`
-                            : (d.type&T_SPELL?"Carta Mágica":"Carta de Trampa")}</div>
+    <div class="meta">${mon ? `${T(ATTR[d.attribute]??"")} · ${T("Nivel")} ${d.level} · ${T(RACE[+d.race]??"")}`
+                            : (d.type&T_SPELL?T("Carta Mágica"):T("Carta de Trampa"))}</div>
     ${mon?`<div class="stats"><span>ATK ${d.attack}</span><span>DEF ${d.defense}</span></div>`:""}
+    ${bloqueUso(code)}
     <p>${txt(code).replace(/\r?\n/g,"<br>")}</p>`;
   if(acciones) p.appendChild(acciones);
+}
+/* Lo que se sabe del uso de la carta, con de dónde sale cada número. */
+function bloqueUso(code){
+  const f = usoFila(code), l = limite(code);
+  const lim = l===0 ? T("Prohibida") : l===1 ? T("Limitada") : l===2 ? T("Semilimitada") : "";
+  if(!f && !lim) return "";
+  const fila = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  let h = `<div class="usoMeta">`;
+  if(lim) h += fila(T("Límite"), lim);
+  if(f){
+    h += fila(T("Uso en el meta"), usoDe(code)+" %");
+    h += fila(T("En el Main de los mazos meta"), Math.round(f[0])+" %");
+    if(f[1]) h += fila(T("En el Side de los mazos meta"), Math.round(f[1])+" %");
+    if(HAY_TORNEO) h += fila(T("Vista en torneos 2025-26"), Math.round(f[2])+" %");
+  }
+  return h + `</div>`;
 }
 /* La ficha como hoja inferior: la única forma de leer una carta en un
    teléfono, y de donde salen las acciones que en escritorio son clic
@@ -459,12 +588,69 @@ function pintarSlots(){
   $("#nSlots").textContent = slots.length;
 }
 
+/* ── la segunda fila de filtros ──
+   Los desplegables de raza y subtipo se montan aquí con T() porque la
+   plantilla ya se ha traducido cuando esto corre. */
+function opcion(sel, valor, texto){
+  const o=document.createElement("option"); o.value=valor; o.textContent=texto; sel.appendChild(o); return o;
+}
+function montarFiltrosAvanzados(){
+  const fr=$("#fRaza");
+  if(fr && fr.appendChild){
+    opcion(fr, "0", T("Tipo de monstruo"));
+    const hay=new Set(); for(const k in CARDS){ const d=CARDS[k]; if((d.type&T_MON) && poolSet.has(+k)) hay.add(+d.race); }
+    Object.entries(RACE).filter(([v])=>hay.has(+v))
+      .map(([v,n])=>[v,T(n)]).sort((a,b)=>a[1].localeCompare(b[1]))
+      .forEach(([v,n])=>opcion(fr, v, n));
+    fr.onchange=e=>{ filtro.raza=+e.target.value; pintarResultados(); };
+  }
+  const fs=$("#fSubtipo");
+  if(fs && fs.appendChild){
+    opcion(fs, "", T("Subtipo"));
+    const grupo=(titulo, items)=>{
+      const g=document.createElement("optgroup"); g.label=T(titulo);
+      for(const [v,n] of items) opcion(g, v, T(n));
+      fs.appendChild(g);
+    };
+    grupo("Monstruos", [["normal","Normal"],["efecto","Efecto"],["ritual","Ritual"],["volteo","Volteo"],
+                        ["toon","Toon"],["espiritu","Espíritu"],["union","Unión"]]);
+    grupo("Mágicas", [["m-normal","Normal"],["m-rapida","Rápida"],["m-continua","Continua"],
+                      ["m-equipo","Equipo"],["m-campo","Campo"],["m-ritual","Ritual"]]);
+    grupo("Trampas", [["t-normal","Normal"],["t-continua","Continua"],["t-contra","Contraefecto"]]);
+    fs.onchange=e=>{ filtro.subtipo=e.target.value; pintarResultados(); };
+  }
+  const on=(id, fn)=>{ const el=$(id); if(el) el.onchange=e=>{ fn(e.target.value); pintarResultados(); }; };
+  on("#fOrden",  v=>filtro.orden=v||"nombre");
+  on("#fLimite", v=>filtro.limite=v);
+  on("#fUso",    v=>filtro.uso=v);
+  /* El ATK se filtra mientras se escribe; vacío es «sin tope». */
+  const num=v=>{ const n=parseInt(v,10); return Number.isFinite(n) ? n : null; };
+  const ai=$("#fAtkMin"), ax=$("#fAtkMax");
+  if(ai) ai.oninput=e=>{ filtro.atkMin=num(e.target.value); pintarResultados(); };
+  if(ax) ax.oninput=e=>{ filtro.atkMax=num(e.target.value); pintarResultados(); };
+  const mf=$("#btnMasFiltros"), caja=$("#masFiltros");
+  /* Con ratón la fila se ve de entrada; con el dedo se abre con el botón
+     (en un teléfono son cinco filas de desplegables encima de las cartas). */
+  if(caja && !TACTIL()) caja.classList.add("abierto");
+  if(mf && caja) mf.onclick=()=>caja.classList.toggle("abierto");
+  const lp=$("#btnLimpiar");
+  if(lp) lp.onclick=()=>{
+    filtro={ ...FILTRO_VACIO };
+    for(const id of ["#buscar","#fAtkMin","#fAtkMax"]){ const el=$(id); if(el) el.value=""; }
+    for(const id of ["#fTipo","#fAtr","#fNivel","#fRaza","#fSubtipo","#fLimite","#fUso","#fOrden"]){
+      const el=$(id); if(el && el.options && el.options.length) el.selectedIndex=0;
+    }
+    pintarResultados();
+  };
+}
+
 /* ── arranque ── */
 function init(){
   $("#buscar").oninput=e=>{ filtro.texto=e.target.value; pintarResultados(); };
   $("#fTipo").onchange=e=>{ filtro.tipo=e.target.value; pintarResultados(); };
   $("#fAtr").onchange=e=>{ filtro.atributo=+e.target.value; pintarResultados(); };
   $("#fNivel").onchange=e=>{ filtro.nivel=+e.target.value; pintarResultados(); };
+  montarFiltrosAvanzados();
   $("#btnYdk").onclick=()=>bajar(($("#nombreMazo").value||"mazo")+".ydk", exportarYDK());
   $("#btnSim").onclick=()=>bajar(($("#nombreMazo").value||"mazo")+".goatdeck.json",
                                  exportarParaSimulador(), "application/json");

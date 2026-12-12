@@ -14,7 +14,7 @@ cd "$W/browser" && node build-scripts.mjs "$W/data/goat-pool.json"
 echo "── simulador ──"
 node build-html.mjs
 echo "── deck builder ──"
-cd "$W/deckbuilder" && node build.mjs
+cd "$W/deckbuilder" && node uso-meta.mjs | head -1 && node build.mjs && node check-builder.mjs | tail -1
 echo "── verificación ──"
 cd "$W/browser"
 node check-dom.mjs | tail -2

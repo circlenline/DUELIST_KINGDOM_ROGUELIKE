@@ -9,11 +9,24 @@
 A Yu-Gi-Oh! **GOAT Format** (April 2005) simulator that runs in a web browser, on PC
 and on phones. It plays against you with a bot built to play like a GOAT player, and
 it has a Duelist Kingdom roguelike, a Swiss tournament with top cut, and rooms to play
-against your friends. Free, no install, no account. **Build 1.4.1.**
+against your friends. Free, no install, no account. **Build 1.4.2.**
 
 [![Watch the trailer](docs/img/trailer-readme.jpg)](https://circlenline.github.io/DUELIST_KINGDOM_ROGUELIKE/#trailer)
 
 ---
+
+## Build 1.4.2 — deck builder filters
+
+- **Sort the card list** by most played, card type (monsters by Level, then Spells, Traps and
+  Fusions), ATK, DEF or Level.
+- **More filters:** meta usage (played in the meta, 10/25/50 % or more, side deck staples),
+  Limited / Semi-Limited / Forbidden, subtype (Flip, Quick-Play, Counter…), monster type and an
+  ATK range. "Clear filters" resets everything. On phones they open with the "More filters" button.
+- **Where the percentages come from:** the 24 meta decks in the simulator (how many run the card
+  in the Main or the Side) and 120 tournament replays from 2025-26 (how many players were seen
+  with it — a floor, since a card that never came up isn't counted). Hover or tap a card to see
+  both numbers.
+- The card panel in the deck builder is now translated too (it said "Carta Mágica" in English).
 
 ## Build 1.4.1 — hotfix
 

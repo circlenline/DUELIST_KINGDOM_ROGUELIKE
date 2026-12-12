@@ -43,7 +43,10 @@ for(const [n, esperado] of [["Sangan (GOAT)",1],["Ring of Destruction (Pre-Errat
 }
 
 /* Los atributos: en la base, TIERRA = 1 y FUEGO = 4. */
-const opt = v => (dbHtml.match(new RegExp(`<option value="${v}">([^<]+)</option>`)) ?? [])[1];
+/* Dentro del desplegable de atributo: desde el 12-12 hay más desplegables
+   (límite, uso) con un `value="1"` que no es un atributo. */
+const selAtr = (dbHtml.match(/<select id="fAtr">([\s\S]*?)<\/select>/) ?? [])[1] ?? "";
+const opt = v => (selAtr.match(new RegExp(`<option value="${v}">([^<]+)</option>`)) ?? [])[1];
 if(opt(1) === "TIERRA" && opt(4) === "FUEGO") ok("el filtro del deck builder: TIERRA es 1 y FUEGO 4");
 else mal("el filtro del deck builder: TIERRA es 1 y FUEGO 4", `1=${opt(1)} 4=${opt(4)}`);
 if(/const ATTR=\{1:"TIERRA",2:"AGUA",4:"FUEGO"/.test(dbHtml)) ok("la ficha del deck builder");

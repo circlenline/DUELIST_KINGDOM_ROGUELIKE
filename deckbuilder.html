@@ -40,6 +40,17 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
   align-items:center;flex-wrap:wrap}
 #buscar{flex:1;min-width:180px}
 #conteo{font-size:11px;color:#7d94b5;letter-spacing:.08em}
+/* La segunda fila de filtros ocupa su propia línea dentro de #filtros. */
+#masFiltros{display:none;flex-basis:100%;gap:8px;flex-wrap:wrap;align-items:center}
+#masFiltros.abierto{display:flex}
+#fAtkMin,#fAtkMax{width:92px}
+#btnMasFiltros,#btnLimpiar{padding:7px 11px;font-size:11px}
+.cc .uso{position:absolute;top:-5px;left:-5px;padding:1px 5px;font-size:10px;font-weight:800;
+  border-radius:9px;background:#7fe3b0;color:#06120c;font-variant-numeric:tabular-nums}
+.usoMeta{margin:4px 0 12px;padding:8px 10px;border:1px solid var(--edge);background:#0c1528;
+  font-size:12px;display:grid;gap:3px}
+.usoMeta div{display:flex;justify-content:space-between;gap:10px;color:#8aa4c8}
+.usoMeta b{color:#dfe7f5;font-variant-numeric:tabular-nums}
 #grid{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 16px;display:grid;gap:10px;
   grid-template-columns:repeat(auto-fill,minmax(var(--cw),1fr));align-content:start}
 .cc{position:relative;cursor:pointer;transition:.14s var(--ease)}
@@ -128,6 +139,15 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
   #filtros{padding:6px 8px;gap:6px}
   #buscar{min-width:0;flex:1 1 100%;min-height:44px;font-size:16px} /* 16px o iOS hace zoom al enfocar */
   #filtros select{min-height:44px;font-size:14px;flex:1}
+  /* Abierta, la segunda fila no puede dejar la rejilla a cero: se queda
+     en media altura con su propio scroll, y los desplegables van de dos
+     en dos. */
+  #filtros{max-height:52vh;overflow-y:auto}
+  #masFiltros{gap:6px}
+  #masFiltros select{flex:1 1 calc(50% - 6px);min-width:0}
+  #fAtkMin,#fAtkMax{min-height:44px;font-size:16px;flex:1 1 calc(50% - 6px);width:auto;min-width:0}
+  #btnLimpiar{flex:1 1 100%}
+  #btnMasFiltros,#btnLimpiar{min-height:44px;font-size:12px}
   #conteo{width:100%;text-align:right}
   /* Cartas pequeñas: caben treinta de un vistazo en vez de ocho. E:
      "las cartas ahora mismo son enormes y hay que hacer demasiado
@@ -226,15 +246,50 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
         <option value="magica">Mágicas</option><option value="trampa">Trampas</option>
         <option value="fusion">Fusión</option>
       </select>
-      <select id="fAtr"><option value="0">Atributo</option><option value="16">LUZ</option>
-        <option value="32">OSCURIDAD</option><option value="1">TIERRA</option>
-        <option value="8">VIENTO</option><option value="4">FUEGO</option>
-        <option value="2">AGUA</option><option value="64">DIVINO</option></select>
-      <select id="fNivel"><option value="0">Nivel</option>
-        <option>1</option><option>2</option><option>3</option><option>4</option>
-        <option>5</option><option>6</option><option>7</option><option>8</option>
-        <option>9</option><option>10</option><option>11</option><option>12</option></select>
+      <select id="fOrden" title="Ordenar">
+        <option value="nombre">Ordenar: nombre</option>
+        <option value="uso">Ordenar: más jugadas</option>
+        <option value="tipo">Ordenar: tipo de carta</option>
+        <option value="atk-desc">Ordenar: ATK (mayor)</option>
+        <option value="atk-asc">Ordenar: ATK (menor)</option>
+        <option value="def-desc">Ordenar: DEF (mayor)</option>
+        <option value="nivel-desc">Ordenar: nivel (mayor)</option>
+        <option value="nivel-asc">Ordenar: nivel (menor)</option>
+      </select>
+      <button class="btn" id="btnMasFiltros">Más filtros</button>
       <span id="conteo"></span>
+      <!-- Segunda fila: abierta de entrada con ratón, plegada con el dedo. -->
+      <div id="masFiltros">
+        <select id="fUso" title="Uso en el meta">
+          <option value="">Uso en el meta</option>
+          <option value="jugadas">Jugadas en el meta</option>
+          <option value="10">Uso ≥ 10 %</option>
+          <option value="25">Uso ≥ 25 %</option>
+          <option value="50">Uso ≥ 50 %</option>
+          <option value="side">Típicas de side</option>
+        </select>
+        <select id="fLimite" title="Límite">
+          <option value="">Límite</option>
+          <option value="12">Limitadas y semilimitadas</option>
+          <option value="1">Limitadas</option>
+          <option value="2">Semilimitadas</option>
+          <option value="3">Sin límite</option>
+          <option value="0">Prohibidas</option>
+        </select>
+        <select id="fSubtipo" title="Subtipo"></select>
+        <select id="fRaza" title="Tipo de monstruo"></select>
+        <select id="fAtr"><option value="0">Atributo</option><option value="16">LUZ</option>
+          <option value="32">OSCURIDAD</option><option value="1">TIERRA</option>
+          <option value="8">VIENTO</option><option value="4">FUEGO</option>
+          <option value="2">AGUA</option><option value="64">DIVINO</option></select>
+        <select id="fNivel"><option value="0">Nivel</option>
+          <option>1</option><option>2</option><option>3</option><option>4</option>
+          <option>5</option><option>6</option><option>7</option><option>8</option>
+          <option>9</option><option>10</option><option>11</option><option>12</option></select>
+        <input id="fAtkMin" type="number" inputmode="numeric" min="0" step="100" placeholder="ATK mín">
+        <input id="fAtkMax" type="number" inputmode="numeric" min="0" step="100" placeholder="ATK máx">
+        <button class="btn" id="btnLimpiar">Limpiar filtros</button>
+      </div>
     </div>
     <div id="grid"></div>
   </div>
@@ -378,6 +433,23 @@ const EN = {
   "Intercambio de monstruos":"Monsters swap control",
   "¿Salir? La sala se cierra.":"Leave? The room will close.",
   "Importar .ydk":"Import .ydk", "Pegar lista":"Paste list", "Exportar .ydk":"Export .ydk", "Vaciar":"Clear",
+  /* ── deck builder: filtros y orden (12-12) ── */
+  "Ordenar":"Sort", "Ordenar: nombre":"Sort: name", "Ordenar: más jugadas":"Sort: most played",
+  "Ordenar: tipo de carta":"Sort: card type", "Ordenar: ATK (mayor)":"Sort: ATK (high)",
+  "Ordenar: ATK (menor)":"Sort: ATK (low)", "Ordenar: DEF (mayor)":"Sort: DEF (high)",
+  "Ordenar: nivel (mayor)":"Sort: level (high)", "Ordenar: nivel (menor)":"Sort: level (low)",
+  "Más filtros":"More filters", "Limpiar filtros":"Clear filters",
+  "Uso en el meta":"Meta usage", "Jugadas en el meta":"Played in the meta",
+  "Uso ≥ 10 %":"Usage ≥ 10%", "Uso ≥ 25 %":"Usage ≥ 25%", "Uso ≥ 50 %":"Usage ≥ 50%",
+  "Típicas de side":"Side deck staples",
+  "Límite":"Limit", "Limitadas":"Limited", "Semilimitadas":"Semi-limited",
+  "Limitadas y semilimitadas":"Limited and semi-limited", "Prohibidas":"Forbidden",
+  "Prohibida":"Forbidden", "Limitada":"Limited", "Semilimitada":"Semi-limited",
+  "Subtipo":"Subtype", "Espíritu":"Spirit", "Unión":"Union", "Contraefecto":"Counter",
+  "ATK mín":"Min ATK", "ATK máx":"Max ATK",
+  "En el Main de los mazos meta":"In the Main of meta decks",
+  "En el Side de los mazos meta":"In the Side of meta decks",
+  "Vista en torneos 2025-26":"Seen in 2025-26 tournaments",
   "Pool provisional: se muestran todas las cartas de la base de datos. Falta la lista oficial de Goat para restringirlo — mira el README.":
     "Provisional pool: every card in the database is shown. The official Goat list is missing to restrict it — see the README.",
   "Lumis y Umbra":"Lumis and Umbra", "Faraón Atem":"Pharaoh Atem", "Téa Gardner":"Téa Gardner",
@@ -1656,6 +1728,8 @@ const IMG_ALIAS={
  "511003027": 75043725,
  "511003028": 80168720
 };
+/* Uso de cada carta en los mazos meta y en los torneos: ver uso-meta.mjs. */
+const USO={"generado":"2026-12-12","fuentes":{"meta":{"mazos":24},"torneo":{"jugadores":240,"replays":120}},"uso":{"airknight parshath":[12.5,0,1.7],"asura priest":[20.8,0,10.8],"black luster soldier - envoy of the beginning":[50,0,60],"breaker the magical warrior":[75,0,65.8],"chaos sorcerer":[16.7,0,42.1],"d.d. warrior lady":[37.5,0,37.9],"dark mimic lv1":[12.5,0,0],"dekoichi the battlechanted locomotive":[16.7,0,42.5],"magician of faith":[50,0,56.7],"sangan":[66.7,0,60],"sinister serpent":[54.2,0,42.1],"tsukuyomi":[50,0,40.8],"book of moon":[70.8,0,40],"delinquent duo":[79.2,0,67.9],"graceful charity":[100,0,67.9],"heavy storm":[79.2,0,70],"metamorphosis":[50,0,20.4],"mystical space typhoon":[58.3,0,55],"nobleman of crossout":[79.2,0,80],"pot of greed":[100,0,72.1],"scapegoat":[50,0,25.8],"snatch steal":[66.7,0,68.3],"mirror force":[70.8,0,68.3],"ring of destruction":[87.5,0,67.5],"sakuretsu armor":[37.5,91.7,43.8],"torrential tribute":[54.2,0,57.1],"trap dustshoot":[33.3,0,49.6],"thousand-eyes restrict":[62.5,0,12.5],"dark balter the terrible":[62.5,0,1.7],"ryu senshi":[62.5,0,2.5],"fiend skull dragon":[62.5,0,0],"dark blade the dragon knight":[62.5,0,0],"gatling dragon":[62.5,0,4.2],"king dragun":[62.5,0,1.7],"ojama king":[62.5,0,0],"reaper on the nightmare":[62.5,0,0],"dark flare knight":[62.5,0,0],"the last warrior from another planet":[62.5,0,0],"des koala":[4.2,0,0],"magical merchant":[25,0,0],"night assailant":[8.3,0,23.8],"tribe-infecting virus":[41.7,0,63.8],"swords of revealing light":[12.5,0,6.7],"wave-motion cannon":[4.2,0,1.3],"spell shield type-8":[4.2,0,0],"emissary of the afterlife":[4.2,0,0],"giant soldier of stone":[4.2,0,0],"mokey mokey":[4.2,0,0],"sonic duck":[4.2,0,0],"premature burial":[58.3,0,36.7],"call of the haunted":[50,0,30],"dust tornado":[29.2,100,40],"fusilier dragon, the dual-mode beast":[4.2,0,2.1],"horus the black flame dragon lv4":[4.2,0,0],"horus the black flame dragon lv6":[4.2,0,1.3],"horus the black flame dragon lv8":[4.2,0,0.8],"morphing jar":[20.8,0,8.8],"apprentice magician":[8.3,0,4.2],"hand of nephthys":[4.2,0,0.8],"old vindictive magician":[8.3,0,0.8],"sacred phoenix of nephthys":[4.2,0,0.8],"creature swap":[8.3,0,13.8],"blade knight":[12.5,0,36.3],"d.d. assailant":[8.3,0,7.9],"don zaloog":[8.3,0,18.3],"exiled force":[16.7,0,40.4],"jinzo":[8.3,0,7.1],"sasuke samurai #4":[4.2,0,0.4],"reinforcement of the army":[16.7,0,42.5],"pyramid turtle":[4.2,0,0.8],"spirit reaper":[8.3,0,16.7],"vampire lord":[4.2,0,0.8],"book of life":[4.2,0,0.8],"gravekeeper's spy":[8.3,0,62.1],"kycoo the ghost destroyer":[8.3,100,31.7],"mystic tomato":[8.3,0,2.9],"thunder dragon":[16.7,0,43.3],"card destruction":[20.8,0,16.3],"raigeki break":[4.2,0,32.5],"bazoo the soul-eater":[8.3,0,0],"cyber jar":[16.7,0,3.8],"king tiger wanghu":[8.3,0,1.3],"skilled dark magician":[4.2,0,6.7],"return from the different dimension":[4.2,0,5.4],"skull lair":[4.2,0,0],"des lacooda":[8.3,0,0],"golem sentry":[4.2,0,0],"medusa worm":[4.2,0,0],"swarm of locusts":[4.2,0,0],"swarm of scarabs":[4.2,0,0],"level limit - area b":[16.7,0,1.7],"compulsory evacuation device":[8.3,0,6.7],"gravity bind":[12.5,0,1.7],"solemn judgment":[33.3,0,45],"threatening roar":[4.2,0,1.7],"wall of revealing light":[8.3,0,0],"blade rabbit":[4.2,0,0.8],"dream clown":[4.2,0,1.7],"mataza the zapper":[4.2,0,2.9],"stumbling":[4.2,0,1.7],"gyaku-gire panda":[4.2,0,5.4],"manticore of darkness":[4.2,0,0.8],"milus radiant":[4.2,0,5],"rescue cat":[4.2,0,4.2],"the wicked worm beast":[4.2,0,0],"skilled white magician":[4.2,0,0],"mobius the frost monarch":[4.2,0,12.1],"thestalos the firestorm monarch":[4.2,0,0.8],"zaborg the thunder monarch":[4.2,0,11.7],"brain control":[8.3,0,3.8],"berserk gorilla":[4.2,0,4.6],"enraged battle ox":[4.2,0,0],"pitch-black warwolf":[4.2,0,0],"gravekeeper's assailant":[4.2,0,0],"gravekeeper's guard":[4.2,0,0],"gravekeeper's spear soldier":[4.2,0,0],"my body as a shield":[4.2,0,0],"necrovalley":[4.2,0,0],"terraforming":[8.3,0,0],"rite of spirit":[4.2,0,0],"mind control":[4.2,0,16.3],"a feather of the phoenix":[8.3,0,0],"book of taiyou":[4.2,0,0],"upstart goblin":[12.5,0,27.9],"serial spell":[4.2,0,0],"reload":[8.3,0,0.4],"the shallow grave":[4.2,0,0],"spell reproduction":[8.3,0,0],"giant trunade":[12.5,0,9.2],"blowback dragon":[4.2,0,2.5],"dark magician of chaos":[4.2,0,2.9],"magical marionette":[4.2,0,0],"sacred crane":[4.2,0,2.1],"dimension fusion":[4.2,0,0.8],"lightning vortex":[4.2,0,2.5],"monster gate":[4.2,0,2.5],"monster reincarnation":[4.2,0,0.4],"reasoning":[4.2,0,2.9],"ceasefire":[4.2,0,1.3],"nimble momonga":[4.2,0,0],"different dimension capsule":[4.2,0,0],"final countdown":[4.2,0,0],"curse of royal":[4.2,0,0],"fake trap":[4.2,0,0],"light of intervention":[4.2,0,0],"solemn wishes":[4.2,0,0],"royal magical library":[4.2,0,0],"archfiend's oath":[4.2,0,0],"black pendant":[4.2,0,0],"convulsion of nature":[4.2,0,0],"reversal quiz":[4.2,0,0],"toon table of contents":[4.2,0,0.4],"toon world":[4.2,0,0],"mystic swordsman lv2":[8.3,79.2,17.9],"ninja grandmaster sasuke":[4.2,0,22.1],"zombyra the dark":[4.2,0,16.3],"enemy controller":[4.2,0,2.5],"giant rat":[4.2,0,4.2],"gigantes":[4.2,0,1.7],"goblin attack force":[4.2,0,1.3],"injection fairy lily":[4.2,0,7.1],"the rock spirit":[4.2,0,0],"smashing ground":[4.2,33.3,6.3],"abyss soldier":[4.2,0,1.7],"lekunga":[4.2,0,0],"levia-dragon - daedalus":[4.2,0,0],"mermaid knight":[4.2,0,0],"mother grizzly":[4.2,0,0.4],"revival jam":[4.2,0,0],"yomi ship":[4.2,0,0],"a legendary ocean":[4.2,0,0.4],"manju of the ten thousand hands":[4.2,0,2.9],"senju of the thousand hands":[4.2,0,0.4],"sonic bird":[4.2,0,0],"relinquished":[4.2,0,2.9],"black illusion ritual":[4.2,0,2.9],"bottomless trap hole":[0,100,2.5],"soul release":[0,100,0],"des wombat":[0,100,4.2],"mystik wok":[0,100,1.3],"royal decree":[0,20.8,11.3],"legendary jujitsu master":[0,8.3,0],"jar of greed":[0,0,53.8],"dragoness the wicked knight":[0,0,0.4],"cipher soldier":[0,0,13.8],"xing zhen hu":[0,0,12.1],"needle ceiling":[0,0,0.8],"jowgen the spiritualist":[0,0,0.8],"shining angel":[0,0,3.8],"last will":[0,0,8.3],"amazoness archer":[0,0,3.3],"united we stand":[0,0,4.2],"phoenix wing wind blast":[0,0,6.3],"spell canceller":[0,0,0.4],"cyber-stein":[0,0,8.8],"ojama trio":[0,0,1.7],"secret barrel":[0,0,1.7],"just desserts":[0,0,1.7],"widespread ruin":[0,0,1.7],"master of oz":[0,0,1.7],"toon cannon soldier":[0,0,0.4],"reckless greed":[0,0,2.9],"mask of darkness":[0,0,0.8],"kuriboh":[0,0,1.3],"jirai gumo":[0,0,4.2],"drop off":[0,0,4.6],"time seal":[0,0,4.6],"swift gaia the fierce knight":[0,0,2.9],"roulette barrel":[0,0,1.7],"ryu kokki":[0,0,0.8],"card of safe return":[0,0,0.8],"deck devastation virus":[0,0,0.8],"interdimensional matter transporter":[0,0,0.8],"masked sorcerer":[0,0,0.4],"chaos command magician":[0,0,1.3],"soul exchange":[0,0,2.9],"granmarg the rock monarch":[0,0,0.4],"darkfire dragon":[0,0,1.7],"blast with chain":[0,0,0.8],"limiter removal":[0,0,3.3],"megamorph":[0,0,1.7],"archfiend soldier":[0,0,0.8],"giant germ":[0,0,0.4],"slate warrior":[0,0,0.4],"dark necrofear":[0,0,0.4],"giant orc":[0,0,0.4],"good goblin housekeeping":[0,0,0.4],"white magician pikeru":[0,0,0.4],"summoner of illusions":[0,0,0.4],"draining shield":[0,0,0.4],"dark dust spirit":[0,0,0.4],"hysteric fairy":[0,0,0.4],"x-head cannon":[0,0,0.8],"electric snake":[0,0,0.4],"cannon soldier":[0,0,1.3],"marauding captain":[0,0,0.4],"the a. forces":[0,0,0.4],"big shield gardna":[0,0,0.4],"command knight":[0,0,0.4],"stealth bird":[0,0,2.1],"royal oppression":[0,0,0.4],"token thanksgiving":[0,0,0.8],"banisher of the light":[0,0,0.4],"gearfried the iron knight":[0,0,0.8],"chain energy":[0,0,0.8],"nightmare wheel":[0,0,0.8],"smoke grenade of the thief":[0,0,0.4],"spatial collapse":[0,0,0.4],"bad reaction to simochi":[0,0,0.4],"soul resurrection":[0,0,0.4],"aqua spirit":[0,0,0.4],"terrorking salmon":[0,0,0.4],"gagagigo":[0,0,0.4]}};
 /* ══════════════════════════════════════════════════════════════════
    DECK BUILDER — Goat Format
    El pool se carga desde POOL (lista de passcodes). Si está vacío,
@@ -1663,6 +1737,9 @@ const IMG_ALIAS={
    ══════════════════════════════════════════════════════════════════ */
 const IMG = "https://images.ygoprodeck.com/images/cards/";
 const T_MON=0x1, T_SPELL=0x2, T_TRAP=0x4, T_FUSION=0x40;
+const T_NORMAL=0x10, T_EFECTO=0x20, T_RITUAL=0x80, T_ESPIRITU=0x200, T_UNION=0x400,
+      T_RAPIDA=0x10000, T_CONTINUA=0x20000, T_EQUIPO=0x40000, T_CAMPO=0x80000,
+      T_CONTRA=0x100000, T_VOLTEO=0x200000, T_TOON=0x400000;
 const ATTR={1:"TIERRA",2:"AGUA",4:"FUEGO",8:"VIENTO",16:"LUZ",32:"OSCURIDAD",64:"DIVINO"};
 const RACE={1:"Guerrero",2:"Mago",4:"Hada",8:"Demonio",16:"Zombi",32:"Máquina",
   64:"Aqua",128:"Piro",256:"Roca",512:"Bestia Alada",1024:"Planta",2048:"Insecto",
@@ -1670,7 +1747,9 @@ const RACE={1:"Guerrero",2:"Mago",4:"Hada",8:"Demonio",16:"Zombi",32:"Máquina",
   131072:"Pez",262144:"Serpiente Marina",524288:"Reptil",1048576:"Psíquico"};
 
 const D = { main:[], extra:[], side:[] };
-let filtro = { texto:"", tipo:"todos", atributo:0, nivel:0, soloPool:true };
+const FILTRO_VACIO = { texto:"", tipo:"todos", atributo:0, nivel:0, soloPool:true,
+  raza:0, subtipo:"", limite:"", uso:"", atkMin:null, atkMax:null, orden:"nombre" };
+let filtro = { ...FILTRO_VACIO };
 
 const $ = s=>document.querySelector(s);
 const base = c => (CARDS[c]?.alias || c);          // las variantes cuentan como la original
@@ -1756,6 +1835,92 @@ const LIMITE_POR_BASE = (()=>{
 })();
 const limite = code => (LIMITE_POR_BASE.get(base(code)) ?? 3);
 
+/* ══ USO EN EL META (12-12) ══
+   Sale de `engine/data/uso-meta.json`, que genera `uso-meta.mjs` con dos
+   fuentes: los 24 mazos meta del simulador y los replays de torneo de
+   2025-26. Por carta: [% Main/Extra en los mazos meta, % Side en los
+   mazos meta, % de jugadores de torneo a los que se les VIO]. La nota de
+   «uso» es la media de la primera y la tercera: la primera es una lista
+   completa pero pequeña; la tercera es reciente pero es un suelo (una
+   copia que no salió no cuenta). */
+const USO_DE = USO?.uso ?? {};
+const HAY_TORNEO = !!USO?.fuentes?.torneo;
+const usoFila = code => USO_DE[baseNom(nom(code))] ?? null;
+function usoDe(code){
+  const f = usoFila(code); if(!f) return 0;
+  return HAY_TORNEO ? Math.round((f[0] + f[2]) / 2) : Math.round(f[0]);
+}
+const sideDe = code => usoFila(code)?.[1] ?? 0;
+
+/* ── subtipos: qué bits del tipo dicen cada cosa ── */
+const SUBTIPOS = {
+  "normal":   d => (d.type & T_MON) && (d.type & T_NORMAL),
+  "efecto":   d => (d.type & T_MON) && (d.type & T_EFECTO),
+  "ritual":   d => (d.type & T_MON) && (d.type & T_RITUAL),
+  "volteo":   d => (d.type & T_MON) && (d.type & T_VOLTEO),
+  "toon":     d => (d.type & T_MON) && (d.type & T_TOON),
+  "espiritu": d => (d.type & T_MON) && (d.type & T_ESPIRITU),
+  "union":    d => (d.type & T_MON) && (d.type & T_UNION),
+  "m-normal": d => (d.type & T_SPELL) && !(d.type & (T_RAPIDA|T_CONTINUA|T_EQUIPO|T_CAMPO|T_RITUAL)),
+  "m-rapida": d => (d.type & T_SPELL) && (d.type & T_RAPIDA),
+  "m-continua": d => (d.type & T_SPELL) && (d.type & T_CONTINUA),
+  "m-equipo": d => (d.type & T_SPELL) && (d.type & T_EQUIPO),
+  "m-campo":  d => (d.type & T_SPELL) && (d.type & T_CAMPO),
+  "m-ritual": d => (d.type & T_SPELL) && (d.type & T_RITUAL),
+  "t-normal": d => (d.type & T_TRAP) && !(d.type & (T_CONTINUA|T_CONTRA)),
+  "t-continua": d => (d.type & T_TRAP) && (d.type & T_CONTINUA),
+  "t-contra": d => (d.type & T_TRAP) && (d.type & T_CONTRA),
+};
+/* El orden en que se piensa un mazo (el mismo que el binder del Reino):
+   monstruos por nivel, luego mágicas, luego trampas, y las fusiones al
+   final porque no van al Main. */
+function rangoTipo(d){
+  if(d.type & T_FUSION) return 900 + (d.level||0);
+  if(d.type & T_MON) return (d.type & T_RITUAL ? 100 : 0) + (d.level||0);
+  if(d.type & T_SPELL){
+    const sub = d.type & T_RAPIDA ? 1 : d.type & T_CONTINUA ? 2 : d.type & T_EQUIPO ? 3
+              : d.type & T_CAMPO ? 4 : d.type & T_RITUAL ? 5 : 0;
+    return 300 + sub;
+  }
+  return 500 + (d.type & T_CONTINUA ? 1 : d.type & T_CONTRA ? 2 : 0);
+}
+const esMon = d => !!(d.type & T_MON);
+const ORDENES = {
+  "nombre":  null,
+  "atk-desc": (a,b,da,db) => (esMon(db)?db.attack:-1) - (esMon(da)?da.attack:-1),
+  "atk-asc":  (a,b,da,db) => (esMon(da)?da.attack:1e5) - (esMon(db)?db.attack:1e5),
+  "def-desc": (a,b,da,db) => (esMon(db)?db.defense:-1) - (esMon(da)?da.defense:-1),
+  "nivel-desc": (a,b,da,db) => (esMon(db)?db.level:-1) - (esMon(da)?da.level:-1),
+  "nivel-asc":  (a,b,da,db) => (esMon(da)?da.level:99) - (esMon(db)?db.level:99),
+  "tipo":    (a,b,da,db) => rangoTipo(da) - rangoTipo(db),
+  "uso":     (a,b) => usoDe(b) - usoDe(a) || sideDe(b) - sideDe(a),
+};
+function pasaLimite(code){
+  const l = limite(code);
+  switch(filtro.limite){
+    case "0": return l === 0;
+    case "1": return l === 1;
+    case "2": return l === 2;
+    case "12": return l === 1 || l === 2;
+    case "3": return l === 3;
+    default: return true;
+  }
+}
+function pasaUso(code){
+  if(!filtro.uso) return true;
+  if(filtro.uso === "side") return sideDe(code) >= 20;
+  const u = usoDe(code);
+  return filtro.uso === "jugadas" ? u > 0 : u >= +filtro.uso;
+}
+/* Cuántos filtros de la segunda fila están puestos (para el botón). */
+function filtrosAvanzados(){
+  let n = 0;
+  for(const k of ["atributo","nivel","raza","subtipo","limite","uso"]) if(filtro[k]) n++;
+  if(filtro.atkMin != null) n++;
+  if(filtro.atkMax != null) n++;
+  return n;
+}
+
 function puedeAñadir(code, zona){
   const d=dat(code); if(!d) return "carta desconocida";
   if(copias(code) >= limite(code))
@@ -1781,6 +1946,7 @@ function quitar(zona, i){ D[zona].splice(i,1); pintarDeck(); }
 function filtrar(){
   const q = filtro.texto.trim().toLowerCase();
   const res=[], vistos=new Set();
+  const conAtk = filtro.atkMin != null || filtro.atkMax != null;
   for(const k in CARDS){
     const code=+k, d=CARDS[k];
     if(filtro.soloPool && hayPool && !poolSet.has(code)) continue;
@@ -1791,6 +1957,16 @@ function filtrar(){
     if(filtro.tipo==="fusion"   && !(d.type & T_FUSION)) continue;
     if(filtro.atributo && d.attribute!==filtro.atributo) continue;
     if(filtro.nivel && d.level!==filtro.nivel) continue;
+    if(filtro.raza && (!(d.type & T_MON) || +d.race!==filtro.raza)) continue;
+    if(filtro.subtipo && !SUBTIPOS[filtro.subtipo]?.(d)) continue;
+    /* Con un rango de ATK, lo que no tiene ATK (mágicas y trampas) no entra. */
+    if(conAtk){
+      if(!(d.type & T_MON)) continue;
+      if(filtro.atkMin != null && d.attack < filtro.atkMin) continue;
+      if(filtro.atkMax != null && d.attack > filtro.atkMax) continue;
+    }
+    if(!pasaLimite(code)) continue;
+    if(!pasaUso(code)) continue;
     if(q){
       const n=(TEXTS[k]?.[0]??"").toLowerCase();
       if(!n.includes(q) && !(TEXTS[k]?.[1]??"").toLowerCase().includes(q)) continue;
@@ -1803,14 +1979,23 @@ function filtrar(){
     if(vistos.has(clave)) continue;
     vistos.add(clave);
     res.push(code);
-    if(res.length>=400) break;
   }
-  res.sort((a,b)=>nom(a).localeCompare(nom(b)));
+  /* Se ordena ANTES de recortar a 400: recortando primero, «ordenar por
+     ATK» enseñaba los 400 primeros de la base ordenados, no los 400 de
+     más ATK. Los empates, por nombre, para que no bailen al repintar. */
+  const cmp = ORDENES[filtro.orden];
+  res.sort((a,b)=> (cmp ? cmp(a,b,CARDS[a],CARDS[b]) : 0) || nom(a).localeCompare(nom(b)));
   return res;
 }
+const MAX_RESULTADOS = 400;
 function pintarResultados(){
-  const res=filtrar();
-  $("#conteo").textContent = T(`${res.length}${res.length>=400?"+":""} cartas`);
+  const todo=filtrar(), res=todo.slice(0, MAX_RESULTADOS);
+  $("#conteo").textContent = T(`${res.length}${todo.length>MAX_RESULTADOS?"+":""} cartas`);
+  const mf=$("#btnMasFiltros"), n=filtrosAvanzados();
+  if(mf) mf.textContent = T("Más filtros") + (n ? ` (${n})` : "");
+  /* El porcentaje solo se pinta en la carta cuando se está mirando el uso:
+     siempre encima sería ruido. */
+  const verUso = filtro.orden==="uso" || !!filtro.uso;
   const g=$("#grid"); g.innerHTML="";
   for(const code of res){
     const d=dat(code), el=document.createElement("div");
@@ -1818,7 +2003,8 @@ function pintarResultados(){
     el.title = nom(code);
     el.innerHTML=`<img loading="lazy" src="${IMG}${arte(code)}.jpg" alt="">
       <span class="nm">${nom(code)}</span>
-      ${limite(code)<3?`<span class="lim l${limite(code)}">${limite(code)}</span>`:""}`;
+      ${limite(code)<3?`<span class="lim l${limite(code)}">${limite(code)}</span>`:""}
+      ${verUso && (usoDe(code)||sideDe(code)) ? `<span class="uso">${filtro.uso==="side" ? "S "+Math.round(sideDe(code)) : usoDe(code)}%</span>`:""}`;
     /* Con el dedo, el toque ABRE la ficha; añadir se hace desde ahí. Antes
        el toque metía la carta en el mazo sin haberla podido leer nunca:
        en el móvil no existe ni el hover ni el clic derecho. */
@@ -1899,11 +2085,28 @@ function detalle(code, acciones){
   p.innerHTML=`
     <img src="${IMG}${arte(code)}.jpg" alt="">
     <h3>${nom(code)}</h3>
-    <div class="meta">${mon ? `${ATTR[d.attribute]??""} · Nivel ${d.level} · ${RACE[+d.race]??""}`
-                            : (d.type&T_SPELL?"Carta Mágica":"Carta de Trampa")}</div>
+    <div class="meta">${mon ? `${T(ATTR[d.attribute]??"")} · ${T("Nivel")} ${d.level} · ${T(RACE[+d.race]??"")}`
+                            : (d.type&T_SPELL?T("Carta Mágica"):T("Carta de Trampa"))}</div>
     ${mon?`<div class="stats"><span>ATK ${d.attack}</span><span>DEF ${d.defense}</span></div>`:""}
+    ${bloqueUso(code)}
     <p>${txt(code).replace(/\r?\n/g,"<br>")}</p>`;
   if(acciones) p.appendChild(acciones);
+}
+/* Lo que se sabe del uso de la carta, con de dónde sale cada número. */
+function bloqueUso(code){
+  const f = usoFila(code), l = limite(code);
+  const lim = l===0 ? T("Prohibida") : l===1 ? T("Limitada") : l===2 ? T("Semilimitada") : "";
+  if(!f && !lim) return "";
+  const fila = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  let h = `<div class="usoMeta">`;
+  if(lim) h += fila(T("Límite"), lim);
+  if(f){
+    h += fila(T("Uso en el meta"), usoDe(code)+" %");
+    h += fila(T("En el Main de los mazos meta"), Math.round(f[0])+" %");
+    if(f[1]) h += fila(T("En el Side de los mazos meta"), Math.round(f[1])+" %");
+    if(HAY_TORNEO) h += fila(T("Vista en torneos 2025-26"), Math.round(f[2])+" %");
+  }
+  return h + `</div>`;
 }
 /* La ficha como hoja inferior: la única forma de leer una carta en un
    teléfono, y de donde salen las acciones que en escritorio son clic
@@ -2117,12 +2320,69 @@ function pintarSlots(){
   $("#nSlots").textContent = slots.length;
 }
 
+/* ── la segunda fila de filtros ──
+   Los desplegables de raza y subtipo se montan aquí con T() porque la
+   plantilla ya se ha traducido cuando esto corre. */
+function opcion(sel, valor, texto){
+  const o=document.createElement("option"); o.value=valor; o.textContent=texto; sel.appendChild(o); return o;
+}
+function montarFiltrosAvanzados(){
+  const fr=$("#fRaza");
+  if(fr && fr.appendChild){
+    opcion(fr, "0", T("Tipo de monstruo"));
+    const hay=new Set(); for(const k in CARDS){ const d=CARDS[k]; if((d.type&T_MON) && poolSet.has(+k)) hay.add(+d.race); }
+    Object.entries(RACE).filter(([v])=>hay.has(+v))
+      .map(([v,n])=>[v,T(n)]).sort((a,b)=>a[1].localeCompare(b[1]))
+      .forEach(([v,n])=>opcion(fr, v, n));
+    fr.onchange=e=>{ filtro.raza=+e.target.value; pintarResultados(); };
+  }
+  const fs=$("#fSubtipo");
+  if(fs && fs.appendChild){
+    opcion(fs, "", T("Subtipo"));
+    const grupo=(titulo, items)=>{
+      const g=document.createElement("optgroup"); g.label=T(titulo);
+      for(const [v,n] of items) opcion(g, v, T(n));
+      fs.appendChild(g);
+    };
+    grupo("Monstruos", [["normal","Normal"],["efecto","Efecto"],["ritual","Ritual"],["volteo","Volteo"],
+                        ["toon","Toon"],["espiritu","Espíritu"],["union","Unión"]]);
+    grupo("Mágicas", [["m-normal","Normal"],["m-rapida","Rápida"],["m-continua","Continua"],
+                      ["m-equipo","Equipo"],["m-campo","Campo"],["m-ritual","Ritual"]]);
+    grupo("Trampas", [["t-normal","Normal"],["t-continua","Continua"],["t-contra","Contraefecto"]]);
+    fs.onchange=e=>{ filtro.subtipo=e.target.value; pintarResultados(); };
+  }
+  const on=(id, fn)=>{ const el=$(id); if(el) el.onchange=e=>{ fn(e.target.value); pintarResultados(); }; };
+  on("#fOrden",  v=>filtro.orden=v||"nombre");
+  on("#fLimite", v=>filtro.limite=v);
+  on("#fUso",    v=>filtro.uso=v);
+  /* El ATK se filtra mientras se escribe; vacío es «sin tope». */
+  const num=v=>{ const n=parseInt(v,10); return Number.isFinite(n) ? n : null; };
+  const ai=$("#fAtkMin"), ax=$("#fAtkMax");
+  if(ai) ai.oninput=e=>{ filtro.atkMin=num(e.target.value); pintarResultados(); };
+  if(ax) ax.oninput=e=>{ filtro.atkMax=num(e.target.value); pintarResultados(); };
+  const mf=$("#btnMasFiltros"), caja=$("#masFiltros");
+  /* Con ratón la fila se ve de entrada; con el dedo se abre con el botón
+     (en un teléfono son cinco filas de desplegables encima de las cartas). */
+  if(caja && !TACTIL()) caja.classList.add("abierto");
+  if(mf && caja) mf.onclick=()=>caja.classList.toggle("abierto");
+  const lp=$("#btnLimpiar");
+  if(lp) lp.onclick=()=>{
+    filtro={ ...FILTRO_VACIO };
+    for(const id of ["#buscar","#fAtkMin","#fAtkMax"]){ const el=$(id); if(el) el.value=""; }
+    for(const id of ["#fTipo","#fAtr","#fNivel","#fRaza","#fSubtipo","#fLimite","#fUso","#fOrden"]){
+      const el=$(id); if(el && el.options && el.options.length) el.selectedIndex=0;
+    }
+    pintarResultados();
+  };
+}
+
 /* ── arranque ── */
 function init(){
   $("#buscar").oninput=e=>{ filtro.texto=e.target.value; pintarResultados(); };
   $("#fTipo").onchange=e=>{ filtro.tipo=e.target.value; pintarResultados(); };
   $("#fAtr").onchange=e=>{ filtro.atributo=+e.target.value; pintarResultados(); };
   $("#fNivel").onchange=e=>{ filtro.nivel=+e.target.value; pintarResultados(); };
+  montarFiltrosAvanzados();
   $("#btnYdk").onclick=()=>bajar(($("#nombreMazo").value||"mazo")+".ydk", exportarYDK());
   $("#btnSim").onclick=()=>bajar(($("#nombreMazo").value||"mazo")+".goatdeck.json",
                                  exportarParaSimulador(), "application/json");

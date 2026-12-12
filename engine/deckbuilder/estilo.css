@@ -37,6 +37,17 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
   align-items:center;flex-wrap:wrap}
 #buscar{flex:1;min-width:180px}
 #conteo{font-size:11px;color:#7d94b5;letter-spacing:.08em}
+/* La segunda fila de filtros ocupa su propia línea dentro de #filtros. */
+#masFiltros{display:none;flex-basis:100%;gap:8px;flex-wrap:wrap;align-items:center}
+#masFiltros.abierto{display:flex}
+#fAtkMin,#fAtkMax{width:92px}
+#btnMasFiltros,#btnLimpiar{padding:7px 11px;font-size:11px}
+.cc .uso{position:absolute;top:-5px;left:-5px;padding:1px 5px;font-size:10px;font-weight:800;
+  border-radius:9px;background:#7fe3b0;color:#06120c;font-variant-numeric:tabular-nums}
+.usoMeta{margin:4px 0 12px;padding:8px 10px;border:1px solid var(--edge);background:#0c1528;
+  font-size:12px;display:grid;gap:3px}
+.usoMeta div{display:flex;justify-content:space-between;gap:10px;color:#8aa4c8}
+.usoMeta b{color:#dfe7f5;font-variant-numeric:tabular-nums}
 #grid{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 16px;display:grid;gap:10px;
   grid-template-columns:repeat(auto-fill,minmax(var(--cw),1fr));align-content:start}
 .cc{position:relative;cursor:pointer;transition:.14s var(--ease)}
@@ -125,6 +136,15 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
   #filtros{padding:6px 8px;gap:6px}
   #buscar{min-width:0;flex:1 1 100%;min-height:44px;font-size:16px} /* 16px o iOS hace zoom al enfocar */
   #filtros select{min-height:44px;font-size:14px;flex:1}
+  /* Abierta, la segunda fila no puede dejar la rejilla a cero: se queda
+     en media altura con su propio scroll, y los desplegables van de dos
+     en dos. */
+  #filtros{max-height:52vh;overflow-y:auto}
+  #masFiltros{gap:6px}
+  #masFiltros select{flex:1 1 calc(50% - 6px);min-width:0}
+  #fAtkMin,#fAtkMax{min-height:44px;font-size:16px;flex:1 1 calc(50% - 6px);width:auto;min-width:0}
+  #btnLimpiar{flex:1 1 100%}
+  #btnMasFiltros,#btnLimpiar{min-height:44px;font-size:12px}
   #conteo{width:100%;text-align:right}
   /* Cartas pequeñas: caben treinta de un vistazo en vez de ocho. E:
      "las cartas ahora mismo son enormes y hay que hacer demasiado

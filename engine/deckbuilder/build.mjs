@@ -34,6 +34,9 @@ const html = R("./plantilla.html")
   .replace("/*__POOL__*/", ()=>pool)
   .replace("/*__LIMITES__*/", ()=>limites)
   .replace("/*__IMGALIAS__*/", ()=>R("../data/img-alias.json"))
+  /* Sin uso-meta.json (no se ha generado) el deck builder funciona igual,
+     solo que «más jugadas» no tiene datos. Se rehace con uso-meta.mjs. */
+  .replace("/*__USO__*/", ()=>existsSync(W+"uso-meta.json") ? R(W+"uso-meta.json") : '{"uso":{}}')
   .replace("/*__APP__*/", ()=>R("./app.js"));
 writeFileSync("./deckbuilder.html", html);
 console.log("deckbuilder.html:", (html.length/1024/1024).toFixed(2), "MB");

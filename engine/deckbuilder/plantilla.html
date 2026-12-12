@@ -58,15 +58,50 @@
         <option value="magica">Mágicas</option><option value="trampa">Trampas</option>
         <option value="fusion">Fusión</option>
       </select>
-      <select id="fAtr"><option value="0">Atributo</option><option value="16">LUZ</option>
-        <option value="32">OSCURIDAD</option><option value="1">TIERRA</option>
-        <option value="8">VIENTO</option><option value="4">FUEGO</option>
-        <option value="2">AGUA</option><option value="64">DIVINO</option></select>
-      <select id="fNivel"><option value="0">Nivel</option>
-        <option>1</option><option>2</option><option>3</option><option>4</option>
-        <option>5</option><option>6</option><option>7</option><option>8</option>
-        <option>9</option><option>10</option><option>11</option><option>12</option></select>
+      <select id="fOrden" title="Ordenar">
+        <option value="nombre">Ordenar: nombre</option>
+        <option value="uso">Ordenar: más jugadas</option>
+        <option value="tipo">Ordenar: tipo de carta</option>
+        <option value="atk-desc">Ordenar: ATK (mayor)</option>
+        <option value="atk-asc">Ordenar: ATK (menor)</option>
+        <option value="def-desc">Ordenar: DEF (mayor)</option>
+        <option value="nivel-desc">Ordenar: nivel (mayor)</option>
+        <option value="nivel-asc">Ordenar: nivel (menor)</option>
+      </select>
+      <button class="btn" id="btnMasFiltros">Más filtros</button>
       <span id="conteo"></span>
+      <!-- Segunda fila: abierta de entrada con ratón, plegada con el dedo. -->
+      <div id="masFiltros">
+        <select id="fUso" title="Uso en el meta">
+          <option value="">Uso en el meta</option>
+          <option value="jugadas">Jugadas en el meta</option>
+          <option value="10">Uso ≥ 10 %</option>
+          <option value="25">Uso ≥ 25 %</option>
+          <option value="50">Uso ≥ 50 %</option>
+          <option value="side">Típicas de side</option>
+        </select>
+        <select id="fLimite" title="Límite">
+          <option value="">Límite</option>
+          <option value="12">Limitadas y semilimitadas</option>
+          <option value="1">Limitadas</option>
+          <option value="2">Semilimitadas</option>
+          <option value="3">Sin límite</option>
+          <option value="0">Prohibidas</option>
+        </select>
+        <select id="fSubtipo" title="Subtipo"></select>
+        <select id="fRaza" title="Tipo de monstruo"></select>
+        <select id="fAtr"><option value="0">Atributo</option><option value="16">LUZ</option>
+          <option value="32">OSCURIDAD</option><option value="1">TIERRA</option>
+          <option value="8">VIENTO</option><option value="4">FUEGO</option>
+          <option value="2">AGUA</option><option value="64">DIVINO</option></select>
+        <select id="fNivel"><option value="0">Nivel</option>
+          <option>1</option><option>2</option><option>3</option><option>4</option>
+          <option>5</option><option>6</option><option>7</option><option>8</option>
+          <option>9</option><option>10</option><option>11</option><option>12</option></select>
+        <input id="fAtkMin" type="number" inputmode="numeric" min="0" step="100" placeholder="ATK mín">
+        <input id="fAtkMax" type="number" inputmode="numeric" min="0" step="100" placeholder="ATK máx">
+        <button class="btn" id="btnLimpiar">Limpiar filtros</button>
+      </div>
     </div>
     <div id="grid"></div>
   </div>
@@ -94,5 +129,7 @@ const LIMITES=/*__LIMITES__*/;
    tiene OCHO dígitos —Night Assailant y Big Shield Gardna— y por el
    tamaño no se distinguen de uno de Konami. */
 const IMG_ALIAS=/*__IMGALIAS__*/;
+/* Uso de cada carta en los mazos meta y en los torneos: ver uso-meta.mjs. */
+const USO=/*__USO__*/;
 /*__APP__*/
 </script></body></html>
